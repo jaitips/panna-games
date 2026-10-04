@@ -53,8 +53,20 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   box-shadow:0 5px 0 #c9c3e6;display:flex;flex-direction:column;align-items:center;min-width:6.2em}
 .diff .d-icon{font-size:1.7em;line-height:1.1}
 .diff[aria-pressed="true"]{background:var(--mint);box-shadow:0 5px 0 var(--mint-deep)}
+.shop{font-weight:700;font-size:clamp(14px,2.3vh,18px);letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.paint{width:68px;padding:8px 4px 6px;border-radius:16px;background:#fff;box-shadow:0 4px 0 #c9c3e6;
+  display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1.1}
+.paint .sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #c9c3e6}
+.paint:active{transform:translateY(3px)}
+.paint[aria-pressed="true"]{background:var(--mint);box-shadow:0 4px 0 var(--mint-deep)}
+.paint.locked{opacity:.55}
+.paint.locked .sw{filter:grayscale(1)}
+#m-stars{font-size:clamp(15px,2.4vh,20px)}
 
-#worlds{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;width:100%}
+#worlds{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.tier{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;width:100%}
+.tier-label{font-weight:700;font-size:clamp(13px,2.1vh,17px);letter-spacing:.12em;text-transform:uppercase;color:var(--sun)}
+#map .wrap{max-width:880px}
 .world{background:var(--cream);border-radius:24px;padding:12px 10px 14px;width:clamp(128px,20vw,150px);
   display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 7px 0 rgba(0,0,0,.28)}
 .world:active{transform:translateY(4px)}
@@ -64,6 +76,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 .w-stars{font-size:22px;color:#e8a400;letter-spacing:2px}
 .w-grav{font-size:13px;font-weight:600;opacity:.7;font-variant-numeric:tabular-nums}
 .w-done{font-size:13px;font-weight:700;color:var(--mint-deep)}
+.w-want{opacity:.4;color:var(--ink)}
 #trophy{font-weight:700;font-size:clamp(18px,3vh,26px);color:var(--sun)}
 
 #c-stars{font-size:clamp(44px,9vh,72px);letter-spacing:6px;color:#e8a400;line-height:1}
@@ -78,7 +91,9 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 .chip{background:rgba(26,28,74,.78);color:#fff;border-radius:18px;padding:6px 14px;font-weight:600;
   font-size:clamp(14px,2.3vh,18px);display:flex;flex-direction:column;align-items:center;line-height:1.2;min-width:0}
 .chip small{font-weight:400;font-size:.78em;opacity:.85;font-variant-numeric:tabular-nums}
+.chip.dim{opacity:.45}
 #h-stars{font-size:1.25em;letter-spacing:3px;color:var(--sun)}
+#h-friend{font-size:1.25em}
 .round{width:52px;height:52px;border-radius:50%;background:var(--cream);font-size:24px;box-shadow:0 5px 0 rgba(0,0,0,.3);flex:none}
 .round:active{transform:translateY(3px)}
 .hud-mid{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-width:0}
@@ -97,6 +112,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
     <div class="hud-mid">
       <div class="chip"><span id="h-name">Launch Pad</span><small id="h-grav">Gravity 9.8 m/s²</small></div>
       <div class="chip"><span id="h-stars">☆☆☆</span></div>
+      <div class="chip dim" id="h-friend-chip"><span id="h-friend">🐶</span></div>
     </div>
     <button class="round" id="b-mute" aria-label="Sound on or off">🔊</button>
   </div>
@@ -109,6 +125,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
       <div class="panel">
         <div class="row" id="diffs"></div>
         <button class="btn big" id="b-play">Let’s fly 🚀</button>
+        <span class="shop" id="p-hint">🎨 Paint shop</span>
+        <div class="row" id="paints"></div>
       </div>
     </div>
   </section>
@@ -116,6 +134,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
   <section class="screen" id="map" hidden>
     <div class="wrap">
       <h2>Where shall we land?</h2>
+      <p class="lead" id="m-stars"></p>
       <div id="worlds"></div>
       <div id="trophy" hidden>🏆 Master Rocket Pilot! You landed everywhere.</div>
       <button class="btn plain" id="b-back">◀ Change level</button>
@@ -158,26 +177,33 @@ const CFG = {
   steerKp: 7, steerKd: 4.6, steerMax: 1.3,   // rocket follows the finger
   keySteer: 0.7,
   starRadius: 0.075,       // generous star pickup
+  friendRadius: 0.085,     // even more generous rescue pickup
+  holeRadius: 0.09,        // this close to the black hole and you are gone
   legsAt: 0.34,            // legs unfold this far above the pad
   celebrateSecs: 5.2,
   bullZone: 0.35,          // middle part of the pad that counts as bullseye
 };
 // g and safe are screen-heights per second (so it feels the same on any device)
 const DIFF = {
-  cadet:     { label: 'Cadet',     icon: '🐣', g: 0.24, safe: 0.34, padW: 0.32, fuel: Infinity, shipAmp: 0.07, shipSecs: 9,   rockEvery: 3.6, wind: 0.10, startOff: 0.16 },
-  pilot:     { label: 'Pilot',     icon: '🚀', g: 0.33, safe: 0.27, padW: 0.24, fuel: 9,        shipAmp: 0.15, shipSecs: 7.5, rockEvery: 2.4, wind: 0.20, startOff: 0.24 },
-  commander: { label: 'Commander', icon: '🌟', g: 0.44, safe: 0.21, padW: 0.17, fuel: 6,        shipAmp: 0.22, shipSecs: 6,   rockEvery: 1.5, wind: 0.32, startOff: 0.32 },
+  cadet:     { label: 'Cadet',     icon: '🐣', g: 0.24, safe: 0.34, padW: 0.32, fuel: Infinity, shipAmp: 0.07, shipSecs: 9,   rockEvery: 3.6, wind: 0.10, startOff: 0.16, clouds: 3, cloudV: 0.09, stall: 0.5, geyser: 0.45, geyserRest: 2.6, fog: 0.27, hole: 0.12 },
+  pilot:     { label: 'Pilot',     icon: '🚀', g: 0.33, safe: 0.27, padW: 0.24, fuel: 9,        shipAmp: 0.15, shipSecs: 7.5, rockEvery: 2.4, wind: 0.20, startOff: 0.24, clouds: 4, cloudV: 0.13, stall: 0.6, geyser: 0.60, geyserRest: 1.9, fog: 0.21, hole: 0.20 },
+  commander: { label: 'Commander', icon: '🌟', g: 0.44, safe: 0.21, padW: 0.17, fuel: 6,        shipAmp: 0.22, shipSecs: 6,   rockEvery: 1.5, wind: 0.32, startOff: 0.32, clouds: 5, cloudV: 0.18, stall: 0.7, geyser: 0.80, geyserRest: 1.3, fog: 0.17, hole: 0.30 },
+};
+// Every world has one lost friend floating on a balloon. Fly to them and they ride home on the rocket.
+const FRIENDS = {
+  pad: ['🐶', 'the puppy'], ship: ['🐧', 'the penguin'], volcano: ['🦜', 'the parrot'], moon: ['🐰', 'the moon bunny'], mars: ['🤖', 'the little robot'],
+  storm: ['🐱', 'the kitten'], ice: ['🦭', 'the seal'], titan: ['🦆', 'the duck'], rock: ['🧑‍🚀', 'the astronaut'], io: ['🐢', 'the turtle'], hole: ['👽', 'the alien'],
 };
 const WORLDS = [
   { id: 'pad', name: 'Launch Pad', icon: '🚀', gravity: 9.8, padAt: 0.5,
     landed: 'Home on the launch pad!',
     intro: 'Bring the rocket home. Hold to fire the engine, and land softly on the pad.',
     fact: 'Real rockets can fly back and land standing up. Then they can fly again!' },
-  { id: 'ship', name: 'Ocean Ship', icon: '🚢', gravity: 9.8, padAt: 0.5,
+  { id: 'ship', name: 'Ocean Ship', icon: '🚢', gravity: 9.8, padAt: 0.5, moves: 1, miss: 'splash',
     landed: 'Landed on the ship!',
     intro: 'The ship is moving. Follow it with your finger.',
     fact: 'Some rockets land on a robot ship far out at sea. Nobody is on board!' },
-  { id: 'volcano', name: 'Volcano Island', icon: '🌋', gravity: 9.8, padAt: 0.66,
+  { id: 'volcano', name: 'Volcano Island', icon: '🌋', gravity: 9.8, padAt: 0.66, craters: [{ at: 0.2, y: 0.42 }],
     landed: 'Landed on Volcano Island!',
     intro: 'Watch out for hot rocks from the volcano.',
     fact: 'Volcanoes throw out glowing rocks. Scientists call them lava bombs.' },
@@ -185,18 +211,59 @@ const WORLDS = [
     landed: 'Touchdown on the Moon!',
     intro: 'Moon gravity is weak. You fall slowly here. Little pushes are enough.',
     fact: 'Moon gravity is 6 times weaker than Earth’s. Everything falls slowly there.' },
-  { id: 'mars', name: 'Mars', icon: '🔴', gravity: 3.7, padAt: 0.5,
+  { id: 'mars', name: 'Mars', icon: '🔴', gravity: 3.7, padAt: 0.5, wind: true,
     landed: 'Touchdown on Mars!',
     intro: 'The wind on Mars pushes the rocket. Hold on tight.',
     fact: 'Mars is the Red Planet. Its dust storms can cover the whole planet.' },
+  // ---- tier 2: far-out challenges, each with a new twist ----
+  { id: 'storm', tier: 2, name: 'Storm City', icon: '⛈️', gravity: 9.8, padAt: 0.5, storm: true,
+    landed: 'Landed in Storm City!',
+    intro: 'Thunder clouds! If a cloud zaps the rocket, the engine stops for a moment. Fly between the clouds.',
+    fact: 'Lightning is a giant electric spark. It is hotter than the surface of the Sun!' },
+  { id: 'ice', tier: 2, name: 'Ice Moon', icon: '❄️', gravity: 0.1, padAt: 0.5, geysers: true,
+    landed: 'Touchdown on Enceladus!',
+    intro: 'This is Enceladus, an ice moon of Saturn. Water geysers push the rocket up. Wait for them to stop.',
+    fact: 'Enceladus is a moon of Saturn. It shoots water geysers into space from a hidden ocean.' },
+  { id: 'titan', tier: 2, name: 'Foggy Titan', icon: '🌫️', gravity: 1.4, padAt: 0.5, fog: true, miss: 'splash', drag: 0.35, padScale: 0.85,
+    landed: 'Touchdown on Titan!',
+    intro: 'Titan is foggy. Look where the pad is now. Then follow the lights.',
+    missTip: 'The pad hides in the fog. Fly toward the lights.',
+    fact: 'Titan has rain, rivers and lakes. They are liquid methane, not water.' },
+  { id: 'rock', tier: 2, name: 'Space Rock', icon: '☄️', gravity: 0.01, gravLabel: 'Gravity almost 0', padAt: 0.5, moves: 0.8, noGround: true, drifters: true,
+    landed: 'Landed on the asteroid!',
+    intro: 'Land on the floating space rock. It moves up and down. There is no ground here, so do not miss!',
+    fact: 'Asteroids are rocks left over from when the planets were made. Some are full of metal.' },
+  { id: 'io', tier: 2, name: 'Volcano Moon', icon: '🔥', gravity: 1.8, padAt: 0.5, padScale: 0.85, rockRate: 0.6,
+    craters: [{ at: 0.08, y: 0.56 }, { at: 0.92, y: 0.56 }],
+    landed: 'Touchdown on Io!',
+    intro: 'This is Io, the volcano moon of Jupiter. Hot rocks fly from both sides!',
+    fact: 'Io is a moon of Jupiter. It has more than 400 active volcanoes!' },
+  // ---- tier 3: the super mission ----
+  { id: 'hole', tier: 3, name: 'Black Hole', icon: '🕳️', gravity: 1.2, gravLabel: 'Gravity 1.2 m/s² + pull!', padAt: 0.5, hole: true, drifters: true, startSide: 1,
+    landed: 'You escaped the black hole!',
+    intro: 'A black hole pulls the rocket toward it. Fire the engine and stay on the far side. Then land on the pad.',
+    missTip: 'The black hole pulls you. Stay on the far side and fire the engine.',
+    fact: 'A black hole pulls so hard that even light cannot escape. Nothing can get out!' },
 ];
 // Softened so the Moon feels floaty but still comes down in a few seconds.
-WORLDS.forEach((w) => { w.gmul = Math.sqrt(w.gravity / 9.8); });
+// The 0.32 floor keeps tiny worlds from taking forever.
+WORLDS.forEach((w) => { w.gmul = Math.max(0.32, Math.sqrt(w.gravity / 9.8)); w.tier = w.tier || 1; });
 const FAIL = {
   fast:   { title: 'Too fast!',        tip: 'Hold the engine longer before the pad. Land when the lights are green.', say: 'Too fast. Fire the engine a little longer.' },
   miss:   { title: 'Missed the pad!',  tip: 'Slide your finger over the pad. The rocket follows your finger.',        say: 'We missed the pad. Slide over it next time.' },
-  splash: { title: 'Splash!',          tip: 'The ship moves. Follow it with your finger.',                            say: 'Splash! Follow the ship next time.' },
+  splash: { title: 'Splash!',          tip: 'The ship moves. Follow it with your finger.',                            say: 'Splash! Try again.' },
+  lost:   { title: 'Missed the rock!', tip: 'The rock moves. Keep your finger on it and come down slowly.',           say: 'We missed the rock. Try again.' },
+  hole:   { title: 'Pulled in!',       tip: 'The black hole pulls you. Stay on the far side and fire the engine.',    say: 'The black hole got us. Stay far away from it.' },
 };
+// Rocket paints unlock with the stars you collect, across every level.
+const PAINTS = [
+  { id: 'classic', name: 'Classic', need: 0,  body: ['#ffffff', '#f4f5fa', '#c9cede'], nose: '#262833' },
+  { id: 'cherry',  name: 'Cherry',  need: 5,  body: ['#ffb3c2', '#ff5d8f', '#c9366a'], nose: '#5a1a30' },
+  { id: 'ocean',   name: 'Ocean',   need: 10, body: ['#b8ecff', '#5cc8ff', '#2a8fd0'], nose: '#163a5e' },
+  { id: 'lime',    name: 'Lime',    need: 16, body: ['#d2ffb8', '#7ee05c', '#3fa03a'], nose: '#1f4a1c' },
+  { id: 'grape',   name: 'Grape',   need: 24, body: ['#e4ccff', '#9b6bff', '#6a3fcf'], nose: '#2d1b5e' },
+  { id: 'gold',    name: 'Gold',    need: 36, body: ['#fff6c8', '#ffd23f', '#d99a00'], nose: '#5a3d00' },
+];
 
 /* ================= HELPERS ================= */
 const $ = (id) => document.getElementById(id);
@@ -223,7 +290,7 @@ const GY = CFG.groundY;
 /* ================= SAVED STUFF ================= */
 const STORE_KEY = 'land-the-rocket';
 const store = (() => {
-  const base = { diff: 'cadet', muted: false, best: {} };
+  const base = { diff: 'cadet', muted: false, best: {}, paint: 'classic' };
   try {
     const raw = localStorage.getItem(STORE_KEY);
     return raw ? Object.assign(base, JSON.parse(raw)) : base;
@@ -231,17 +298,22 @@ const store = (() => {
 })();
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* fine */ } };
 const bestOf = (diff, id) => (store.best[diff] || {})[id] || null;
+const totalStars = () => Object.values(store.best).reduce((n, lv) => n + Object.values(lv).reduce((m, b) => m + (b.stars || 0), 0), 0);
+const paintOf = (id) => PAINTS.find((p) => p.id === id) || PAINTS[0];
+const nextPaint = () => PAINTS.find((p) => p.need > totalStars()) || null;
 
 /* ================= STATE ================= */
 const input = { down: false, x: 0, left: false, right: false, up: false };
 const S = {
   diff: DIFF[store.diff] ? store.diff : 'cadet',
   world: WORLDS[0], phase: 'demo', t: 0, last: 0,
-  rocket: { x: 0.8, y: 0.5, vx: 0, vy: 0, tilt: 0, legs: 1, fuel: Infinity, thrusting: true, sink: 0 },
+  rocket: { x: 0.8, y: 0.5, vx: 0, vy: 0, tilt: 0, legs: 1, fuel: Infinity, thrusting: true, sink: 0, stall: 0, zapSafe: 0, sq: 0, sc: 1 },
   stars: [], rocks: [], parts: [], scene: null,
   gust: { a: 0, until: 0, next: 2.2 }, rockT: 1.5,
   got: 0, landT: 0, failT: 0, failKind: 'fast', failDir: 1, result: null,
   cardShown: false, ceilT: 0, rideOff: 0, padW: 0.3, flags: {},
+  clouds: [], vents: [], fogA: 0, flash: 0, bombN: 0,
+  friend: null, shake: 0, chainT: 0, paint: paintOf(store.paint),
 };
 
 /* ================= SOUND ================= */
@@ -288,6 +360,11 @@ const sfx = {
   roar: () => { tone(140, 0.7, { type: 'sawtooth', slide: 0.6, vol: 0.16 }); tone(210, 0.6, { type: 'sawtooth', slide: 0.55, vol: 0.1, delay: 0.05 }); },
   tap: () => tone(660, 0.08, { type: 'triangle', vol: 0.1 }),
   gust: () => tone(300, 0.9, { type: 'sine', slide: 1.6, vol: 0.05 }),
+  zap: () => { tone(1400, 0.25, { type: 'sawtooth', slide: 0.15, vol: 0.14 }); tone(90, 0.5, { type: 'square', slide: 0.6, vol: 0.12, delay: 0.08 }); },
+  lost: () => tone(520, 0.9, { type: 'triangle', slide: 0.3, vol: 0.12 }),
+  friend: () => [660, 880, 1100].forEach((f, i) => tone(f, 0.16, { type: 'triangle', delay: i * 0.09, vol: 0.14 })),
+  chain: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.2, { type: 'triangle', delay: i * 0.07, vol: 0.16 })),
+  unlock: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, 0.3, { type: 'sine', delay: i * 0.12, vol: 0.18 })),
 };
 const say = (words) => {
   if (!CFG.speech || audio.muted) return;
@@ -324,10 +401,13 @@ const emoji = (ch, x, y, size, rot = 0, flip = false) => {
 };
 const bubble = (str, x, y, size) => {
   ctx.save();
-  ctx.translate(clamp(x, 0.16, view.W - 0.16), y); ctx.scale(1 / view.S, 1 / view.S);
-  const px = size * view.S;
+  const base = size * view.S;
+  ctx.font = `700 ${base}px Fredoka, system-ui, sans-serif`;
+  const px = base * Math.min(1, (view.W * view.S - 16) / (ctx.measureText(str).width + base * 1.2));   // shrink to fit narrow screens
   ctx.font = `700 ${px}px Fredoka, system-ui, sans-serif`;
   const w = ctx.measureText(str).width + px * 1.2; const h = px * 1.9;
+  const half = w / 2 / view.S + 0.01;
+  ctx.translate(clamp(x, half, Math.max(half, view.W - half)), y); ctx.scale(1 / view.S, 1 / view.S);
   ctx.fillStyle = '#fff';
   ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-px * 0.4, h / 2 - 1); ctx.lineTo(0, h / 2 + px * 0.6); ctx.lineTo(px * 0.4, h / 2 - 1); ctx.fill();
@@ -371,6 +451,7 @@ const buildScene = (id) => {
     stars: list(80, () => ({ x: rnd(), y: rnd() * 0.8, s: 0.0012 + rnd() * 0.0028, p: rnd() * 6 })),
     craters: list(7, () => ({ x: rnd(), y: GY + 0.05 + rnd() * 0.1, w: 0.03 + rnd() * 0.05 })),
     stones: list(8, () => ({ x: rnd(), y: GY + 0.035 + rnd() * 0.11, s: 0.01 + rnd() * 0.02 })),
+    towers: list(9, () => ({ x: rnd(), w: 0.06 + rnd() * 0.07, h: 0.1 + rnd() * 0.24 })),
   };
 };
 const drawClouds = (t) => {
@@ -461,47 +542,229 @@ const BACKDROP = {
     S.scene.stones.forEach((s) => oval(s.x * view.W, s.y, s.s * 1.2, s.s * 0.7, '#7d3420'));
   },
 };
-const PAD_LOOK = { pad: '#9aa3ad', ship: '#30343f', volcano: '#6d6f76', moon: '#d5d9e2', mars: '#b9bec9' };
+const twinkle = (t) => {
+  S.scene.stars.forEach((s) => { ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 1.5 + s.p); disc(s.x * view.W, s.y, s.s, '#fff'); });
+  ctx.globalAlpha = 1;
+};
+const saturn = (x, y, r) => {
+  ctx.strokeStyle = '#e8d6aa'; ctx.lineWidth = r * 0.16; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.ellipse(x, y, r * 2, r * 0.48, -0.35, Math.PI, Math.PI * 2); ctx.stroke();
+  disc(x, y, r, '#e3c98a');
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = 'rgba(180,140,80,.55)'; ctx.fillRect(x - r, y - r * 0.35, r * 2, r * 0.16); ctx.fillRect(x - r, y + r * 0.2, r * 2, r * 0.25);
+  ctx.fillStyle = 'rgba(255,244,214,.5)'; ctx.fillRect(x - r, y - r * 0.7, r * 2, r * 0.14);
+  ctx.restore();
+  ctx.beginPath(); ctx.ellipse(x, y, r * 2, r * 0.48, -0.35, 0, Math.PI); ctx.stroke();
+};
+const jupiter = (x, y, r) => {
+  glowDisc(x, y, r, '#dcb07c', 'rgba(230,180,120,.16)');
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  [[-0.75, 0.14, '#b9763f'], [-0.42, 0.2, '#f1dab4'], [-0.08, 0.16, '#b0683a'], [0.2, 0.22, '#eccfa2'], [0.55, 0.16, '#a9653a']]
+    .forEach(([o, h, c]) => { ctx.fillStyle = c; ctx.fillRect(x - r, y + o * r, r * 2, h * r); });
+  oval(x + r * 0.35, y + r * 0.32, r * 0.2, r * 0.11, '#c8452c');
+  ctx.restore();
+};
+const cone = (cx, topY, half) => {
+  const g = ctx.createLinearGradient(0, topY, 0, GY);
+  g.addColorStop(0, '#3d3212'); g.addColorStop(1, '#7a6420');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(cx - half, GY + 0.03); ctx.lineTo(cx - 0.03, topY); ctx.lineTo(cx + 0.03, topY); ctx.lineTo(cx + half, GY + 0.03); ctx.fill();
+  ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 0.007; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 0.008, topY + 0.01); ctx.quadraticCurveTo(cx - 0.04, topY + 0.1, cx - 0.02, topY + 0.18); ctx.stroke();
+  oval(cx, topY, 0.032, 0.009, '#ffb11f');
+};
+const windowLit = (wx, wy, i) => (Math.floor(wy * 97) + Math.floor(wx * 131) + i) % 3 !== 0;
+Object.assign(BACKDROP, {
+  storm: (t) => {
+    skyGrad(['#161a36', '#2f3b66', '#55648f']);
+    ctx.strokeStyle = 'rgba(190,210,255,.35)'; ctx.lineWidth = 0.002; ctx.beginPath();
+    for (let i = 0; i < 46; i++) {
+      const x = ((i * 0.618) % 1) * view.W; const y = ((i * 0.37 + t * 1.3) % 1) * 0.86;
+      ctx.moveTo(x, y); ctx.lineTo(x - 0.008, y + 0.035);
+    }
+    ctx.stroke();
+    S.scene.towers.forEach((b, i) => {
+      const x = b.x * view.W; const top = GY + 0.02 - b.h;
+      ctx.fillStyle = i % 2 === 0 ? '#1d2342' : '#262d52'; ctx.fillRect(x - b.w / 2, top, b.w, b.h);
+      ctx.fillStyle = '#ffd966';
+      for (let wy = top + 0.015; wy < GY - 0.01; wy += 0.03) {
+        for (let wx = -b.w / 2 + 0.012; wx < b.w / 2 - 0.016; wx += 0.022) {
+          if (!windowLit(wx, wy, i)) continue;
+          ctx.fillRect(x + wx, wy, 0.01, 0.014);
+        }
+      }
+    });
+    groundFill('#2a3050', '#1a1e38');
+  },
+  ice: (t) => {
+    skyGrad(['#03040c', '#0e1730']);
+    twinkle(t);
+    saturn(view.W * 0.24, 0.2, 0.085);
+    hills('#cfe6f5', GY + 0.012, 0.03, 0.8, 1);
+    groundFill('#eef8ff', '#a9cfe8');
+    ctx.strokeStyle = '#7fb6dd'; ctx.lineWidth = 0.004; ctx.lineCap = 'round';
+    S.scene.craters.forEach((c) => { ctx.beginPath(); ctx.moveTo(c.x * view.W - c.w, c.y); ctx.lineTo(c.x * view.W, c.y + 0.006); ctx.lineTo(c.x * view.W + c.w, c.y - 0.004); ctx.stroke(); });
+  },
+  titan: (t) => {
+    skyGrad(['#8f5417', '#d0892c', '#eab960'], 0.8);
+    ctx.globalAlpha = 0.3; saturn(view.W * 0.76, 0.2, 0.075); ctx.globalAlpha = 1;
+    hills('#7a4c18', 0.77, 0.07, 1.0, 2.2); hills('#5e3a12', 0.805, 0.035, 2.4, 0.7);
+    const g = ctx.createLinearGradient(0, 0.8, 0, 1);
+    g.addColorStop(0, '#4f3612'); g.addColorStop(1, '#241706');
+    ctx.fillStyle = g; ctx.fillRect(0, 0.82, view.W, 0.2);
+  },
+  rock: (t) => {
+    skyGrad(['#020308', '#0d1026']);
+    twinkle(t);
+    glowDisc(view.W * 0.15, 0.14, 0.018, '#fff6d0', 'rgba(255,240,180,.6)');
+    S.scene.stones.forEach((s, i) => oval(((s.x * view.W + t * 0.004 * (i + 1)) % (view.W + 0.1)) - 0.05, 0.1 + ((s.y * 37) % 0.8), s.s * 0.5, s.s * 0.4, '#3a3f52'));
+  },
+  io: (t) => {
+    skyGrad(['#05040a', '#1c1420']);
+    twinkle(t);
+    jupiter(view.W * 0.68, 0.22, 0.13);
+    S.world.craters.forEach((c) => cone(view.W * c.at, c.y, Math.min(0.2, view.W * 0.22)));
+    hills('#c9a52c', GY + 0.012, 0.025, 1.2, 1);
+    groundFill('#e6c83c', '#a87a1c');
+    S.scene.stones.forEach((s, i) => oval(s.x * view.W, s.y, s.s * 1.7, s.s * 0.6, i % 2 === 0 ? '#d9772a' : '#8a6a1c'));
+  },
+});
+const holePos = () => ({ x: view.W * 0.17, y: view.W < 1 ? 0.17 : 0.22 });   // sits higher on phones so it clears the speed gauge
+BACKDROP.hole = (t) => {
+  skyGrad(['#06020f', '#1a0f33']);
+  twinkle(t);
+  const h = holePos();
+  ['#ff9a3c', '#ff5d8f', '#9b6bff', '#5cc8ff'].forEach((c, i) => {   // spinning accretion disc
+    const a0 = t * (1.4 - i * 0.2) + i * 1.3;
+    ctx.strokeStyle = c; ctx.lineWidth = 0.012; ctx.lineCap = 'round'; ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, 0.12 + i * 0.028, 0.045 + i * 0.012, 0.35, a0, a0 + 4.2); ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  glowDisc(h.x, h.y, 0.065, '#000', 'rgba(170,120,255,.5)');
+  hills('#2a1a4a', GY + 0.012, 0.03, 1.0, 2);
+  groundFill('#3b2566', '#1a0f33');
+  S.scene.stones.forEach((s) => oval(s.x * view.W, s.y, s.s * 1.3, s.s * 0.6, '#5a3f8a'));
+};
+const PAD_LOOK = { pad: '#9aa3ad', ship: '#30343f', volcano: '#6d6f76', moon: '#d5d9e2', mars: '#b9bec9', storm: '#7d86a8', ice: '#c3cfdd', titan: '#b9a37a', rock: '#b9bec9', io: '#8d8f98', hole: '#8f7fd6' };
 const LIGHT = { ok: '#3dff9a', warn: '#ffd23f', fast: '#ff4d4d' };
 
 const padX = () => {
-  if (S.world.id !== 'ship') return view.W * S.world.padAt;
+  const w = S.world;
+  if (!w.moves) return view.W * w.padAt;
   const d = DIFF[S.diff];
-  return view.W * (0.5 + d.shipAmp * Math.sin((S.t * Math.PI * 2) / d.shipSecs));
+  return view.W * (0.5 + d.shipAmp * w.moves * Math.sin((S.t * Math.PI * 2) / d.shipSecs));
 };
+// The space rock also bobs up and down.
+const ROCK_BOB = { mid: 0.74, amp: 0.045, rate: 0.9 };
+const padTop = () => (S.world.noGround ? ROCK_BOB.mid + ROCK_BOB.amp * Math.sin(S.t * ROCK_BOB.rate) : GY);
+const padVy = () => (S.world.noGround ? ROCK_BOB.amp * ROCK_BOB.rate * Math.cos(S.t * ROCK_BOB.rate) : 0);
+const relVy = () => S.rocket.vy - padVy();   // landing speed compared with the pad
 const speedState = () => {
   const d = DIFF[S.diff];
   if (S.phase !== 'fly') return 'ok';
-  if (S.rocket.vy <= d.safe) return 'ok';
-  return S.rocket.vy <= d.safe * 1.4 ? 'warn' : 'fast';
+  if (relVy() <= d.safe) return 'ok';
+  return relVy() <= d.safe * 1.4 ? 'warn' : 'fast';
 };
-const drawPad = () => {
-  const px = padX(); const w = S.padW; const half = w / 2;
-  if (S.world.id === 'ship') {
+const PAD_BASE = {
+  ship: (px, py, half, w) => {
     ctx.fillStyle = PAD_LOOK.ship;
-    ctx.beginPath(); ctx.moveTo(px - half - 0.035, GY); ctx.lineTo(px + half + 0.035, GY); ctx.lineTo(px + half, GY + 0.085); ctx.lineTo(px - half, GY + 0.085); ctx.fill();
-    ctx.fillStyle = '#e8453c'; ctx.fillRect(px - half - 0.012, GY + 0.035, w + 0.024, 0.012);
-  } else {
-    box(px - half, GY, w, 0.05, 0.006, PAD_LOOK[S.world.id]);
-  }
-  ctx.fillStyle = '#ffd23f'; ctx.fillRect(px - half, GY, w, 0.008);
-  ctx.fillStyle = '#2a2350';
-  for (let x = -half + 0.01; x < half - 0.012; x += 0.03) ctx.fillRect(px + x, GY, 0.012, 0.008);
-  ctx.fillStyle = '#ff5d8f'; ctx.fillRect(px - half * CFG.bullZone, GY, w * CFG.bullZone, 0.008);
+    ctx.beginPath(); ctx.moveTo(px - half - 0.035, py); ctx.lineTo(px + half + 0.035, py); ctx.lineTo(px + half, py + 0.085); ctx.lineTo(px - half, py + 0.085); ctx.fill();
+    ctx.fillStyle = '#e8453c'; ctx.fillRect(px - half - 0.012, py + 0.035, w + 0.024, 0.012);
+  },
+  titan: (px, py, half, w) => { oval(px, py + 0.07, half + 0.06, 0.055, '#8a5a22'); box(px - half, py, w, 0.05, 0.006, PAD_LOOK.titan); },
+  rock: (px, py, half, w) => {
+    oval(px, py + 0.08, half + 0.03, 0.085, '#6f655e');
+    oval(px - half * 0.45, py + 0.1, 0.03, 0.014, '#574e48'); oval(px + half * 0.5, py + 0.075, 0.022, 0.01, '#574e48'); oval(px + half * 0.1, py + 0.13, 0.026, 0.011, '#574e48');
+    box(px - half, py, w, 0.03, 0.006, PAD_LOOK.rock);
+  },
+};
+const padLights = (px, py, half) => {
   const color = LIGHT[speedState()];
   [-1, 1].forEach((s) => {
     const lx = px + s * (half - 0.004);
     ctx.strokeStyle = '#2a2350'; ctx.lineWidth = 0.004;
-    ctx.beginPath(); ctx.moveTo(lx, GY); ctx.lineTo(lx, GY - 0.03); ctx.stroke();
-    glowDisc(lx, GY - 0.034, 0.008, color, color + '88');
+    ctx.beginPath(); ctx.moveTo(lx, py); ctx.lineTo(lx, py - 0.03); ctx.stroke();
+    glowDisc(lx, py - 0.034, 0.008, color, color + '88');
   });
 };
+const drawPad = () => {
+  const px = padX(); const py = padTop(); const w = S.padW; const half = w / 2;
+  const base = PAD_BASE[S.world.id] || (() => box(px - half, py, w, 0.05, 0.006, PAD_LOOK[S.world.id]));
+  base(px, py, half, w);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(px - half, py, w, 0.008);
+  ctx.fillStyle = '#2a2350';
+  for (let x = -half + 0.01; x < half - 0.012; x += 0.03) ctx.fillRect(px + x, py, 0.012, 0.008);
+  ctx.fillStyle = '#ff5d8f'; ctx.fillRect(px - half * CFG.bullZone, py, w * CFG.bullZone, 0.008);
+  padLights(px, py, half);
+};
 const drawFront = (t) => {
-  if (S.world.id !== 'ship') return;
-  ctx.fillStyle = 'rgba(20,100,160,.88)';
+  if (S.world.miss !== 'splash') return;
+  ctx.fillStyle = S.world.id === 'titan' ? 'rgba(66,43,14,.93)' : 'rgba(20,100,160,.88)';
   ctx.beginPath(); ctx.moveTo(0, 1);
   for (let x = 0; x <= view.W + 0.02; x += 0.02) ctx.lineTo(x, GY + 0.05 + Math.sin(x * 26 + t * 2.2) * 0.005);
   ctx.lineTo(view.W, 1); ctx.fill();
+};
+
+/* ================= TIER-2 HAZARDS ================= */
+const moveClouds = (dt) => S.clouds.forEach((c) => {
+  c.x += c.v * dt;
+  if (c.x > view.W + 0.16) c.x = -0.16;
+  if (c.x < -0.16) c.x = view.W + 0.16;
+});
+const zapCheck = () => {
+  const r = S.rocket; const d = DIFF[S.diff];
+  if (r.zapSafe > 0) return;
+  const cy = r.y - CFG.rocketH * 0.5;
+  const hit = S.clouds.find((c) => Math.abs(c.x - r.x) < 0.1 && Math.abs(c.y - cy) < 0.09);
+  if (!hit) return;
+  r.stall = d.stall; r.zapSafe = d.stall + 1.2; r.vy = Math.min(r.vy, 0.05); S.flash = 0.3; S.shake = 0.3;   // the zap stops the fall, so there is time to recover
+  sfx.zap(); burst(r.x, cy, 16, ['#fff36b', '#ffffff'], 0.3);
+};
+const drawStorm = () => S.clouds.forEach((c, i) => {
+  disc(c.x - 0.05, c.y + 0.012, 0.034, '#7a84ad'); disc(c.x + 0.052, c.y + 0.014, 0.032, '#7a84ad');
+  disc(c.x, c.y - 0.012, 0.048, '#9aa3c6'); box(c.x - 0.07, c.y + 0.005, 0.14, 0.04, 0.02, '#7a84ad');
+  if (Math.sin(S.t * 6 + i * 2) > 0.2) emoji('⚡', c.x, c.y + 0.065, 0.05);
+});
+const VENT = { warn: 1.2, erupt: 1.6 };
+const ventState = (v) => {
+  const rest = DIFF[S.diff].geyserRest;
+  const tau = (S.t + v.off) % (rest + VENT.warn + VENT.erupt);
+  if (tau < rest) return 'idle';
+  return tau < rest + VENT.warn ? 'warn' : 'erupt';
+};
+const VENT_FX = {
+  idle: () => {},
+  warn: (v) => { if (Math.random() < 0.3) addPart({ x: v.x + rand(-0.012, 0.012), y: GY + 0.02, vx: rand(-0.03, 0.03), vy: -rand(0.05, 0.16), life: 0.5, s: 0.004, c: '#dff3ff' }); },
+  erupt: (v) => {
+    [0, 1].forEach(() => addPart({ x: v.x + rand(-0.015, 0.015), y: GY + 0.02, vx: rand(-0.05, 0.05), vy: -rand(0.5, 0.85), g: 0.45, life: rand(0.7, 1.1), s: rand(0.004, 0.008), c: pick(['#ffffff', '#cfeaff', '#9fd4ff']) }));
+  },
+};
+const updateVents = () => S.vents.forEach((v) => {
+  const st = ventState(v);
+  if (st === 'erupt' && v.last !== 'erupt') sfx.gust();
+  v.last = st;
+  VENT_FX[st](v);
+});
+const geyserAccel = () => {
+  const r = S.rocket;
+  const hit = r.y > 0.4 && S.vents.some((v) => ventState(v) === 'erupt' && Math.abs(r.x - v.x) < 0.055);
+  return hit ? -DIFF[S.diff].geyser : 0;
+};
+const drawVents = () => S.vents.forEach((v) => {
+  oval(v.x, GY + 0.03, 0.03, 0.009, '#3d6d92');
+  if (ventState(v) !== 'erupt' || (S.phase !== 'ready' && S.phase !== 'fly')) return;
+  const g = ctx.createLinearGradient(0, 0.36, 0, GY + 0.02);
+  g.addColorStop(0, 'rgba(210,235,255,0)'); g.addColorStop(1, 'rgba(210,235,255,.5)');
+  ctx.fillStyle = g; ctx.fillRect(v.x - 0.045, 0.36, 0.09, GY + 0.02 - 0.36);
+});
+const drawFog = () => {
+  if (!S.world.fog || S.fogA <= 0.01) return;
+  const r = S.rocket; const rad = DIFF[S.diff].fog; const cy = r.y - CFG.rocketH * 0.5;
+  const g = ctx.createRadialGradient(r.x, cy, rad * 0.55, r.x, cy, rad * 1.3);
+  g.addColorStop(0, 'rgba(226,170,84,0)'); g.addColorStop(1, `rgba(226,170,84,${0.97 * S.fogA})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, view.W, 1);
+  const color = LIGHT[speedState()];
+  [-1, 1].forEach((s) => glowDisc(padX() + s * (S.padW / 2 - 0.004), padTop() - 0.034, 0.008, color, color + '88'));
 };
 
 /* ================= ROCKET ================= */
@@ -509,6 +772,7 @@ const drawRocket = (r) => {
   const H = CFG.rocketH; const bw = CFG.rocketW; const hw = bw / 2;
   ctx.save();
   ctx.translate(r.x, r.y + r.sink); ctx.rotate(r.tilt);
+  ctx.scale(r.sc * (1 + r.sq * 0.2), r.sc * (1 - r.sq * 0.22));   // touchdown squash, black-hole shrink
   if (r.thrusting) {
     const len = 0.06 + Math.random() * 0.035;
     ctx.fillStyle = '#ff7a1a';
@@ -529,9 +793,10 @@ const drawRocket = (r) => {
     ctx.beginPath(); ctx.moveTo(ex - 0.003, -0.016); ctx.lineTo(ex + 0.003, -0.016); ctx.lineTo(ex + 0.006, -0.004); ctx.lineTo(ex - 0.006, -0.004); ctx.fill();
   });
   const g = ctx.createLinearGradient(-hw, 0, hw, 0);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#f4f5fa'); g.addColorStop(1, '#c9cede');
+  const paint = S.paint;
+  g.addColorStop(0, paint.body[0]); g.addColorStop(0.55, paint.body[1]); g.addColorStop(1, paint.body[2]);
   ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-hw, -H, bw, H - 0.014, 0.005); ctx.fill();
-  ctx.fillStyle = '#262833'; ctx.beginPath(); ctx.roundRect(-hw, -H, bw, H * 0.15, [0.005, 0.005, 0, 0]); ctx.fill();
+  ctx.fillStyle = paint.nose; ctx.beginPath(); ctx.roundRect(-hw, -H, bw, H * 0.15, [0.005, 0.005, 0, 0]); ctx.fill();
   ctx.fillStyle = '#4a4d5e';
   ctx.fillRect(-hw - 0.014, -H + H * 0.1, 0.014, 0.011); ctx.fillRect(hw, -H + H * 0.1, 0.014, 0.011);
   const by = -H + H * 0.27; const bh = H * 0.13;
@@ -567,10 +832,13 @@ const PART_DRAW = {
   smoke: (p, k) => { ctx.globalAlpha = k * 0.5; disc(p.x, p.y, p.s * (1 + (1 - k) * 1.6), p.c); },
   conf: (p, k) => { ctx.globalAlpha = Math.min(1, k * 3); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); },
   streak: (p, k) => { ctx.globalAlpha = k * 0.5; ctx.strokeStyle = p.c; ctx.lineWidth = 0.003; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.07, p.y); ctx.stroke(); },
+  ring: (p, k) => { const rx = p.s + (1 - k) * 0.16; ctx.globalAlpha = k * 0.7; ctx.strokeStyle = p.c; ctx.lineWidth = 0.002 + 0.006 * k; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); },
+  emo: (p, k) => { ctx.globalAlpha = Math.min(1, k * 2); emoji(p.ch, p.x, p.y, p.s, p.rot); },
 };
 const drawParts = () => { S.parts.forEach((p) => PART_DRAW[p.kind](p, clamp(p.life / p.max, 0, 1))); ctx.globalAlpha = 1; };
 
 /* ================= MISSION ================= */
+const gravLabel = (w) => w.gravLabel || `Gravity ${w.gravity} m/s²`;
 const setStarsChip = () => { $('h-stars').textContent = '★'.repeat(S.got) + '☆'.repeat(3 - S.got); };
 const showScreen = (name) => {
   $('title').hidden = name !== 'title';
@@ -582,29 +850,38 @@ const startMission = (world) => {
   const d = DIFF[S.diff];
   const W = view.W;
   const pc = W * world.padAt;
-  const side = Math.random() < 0.5 ? -1 : 1;
+  const side = world.startSide || (Math.random() < 0.5 ? -1 : 1);
   const sx = clamp(pc + side * d.startOff * W, 0.1, W - 0.1);
   S.world = world; S.phase = 'ready'; S.t = 0; S.parts = []; S.rocks = [];
   S.landT = 0; S.failT = 0; S.cardShown = false; S.ceilT = 0; S.got = 0; S.rockT = 1.5; S.flags = {};
   S.gust = { a: 0, until: 0, next: 2.2 };
-  S.padW = Math.min(d.padW, W * 0.62);
+  S.padW = Math.min(d.padW * (world.padScale || 1), W * 0.62);
+  S.bombN = 0; S.fogA = 0; S.flash = 0; S.shake = 0; S.chainT = 0;
+  S.clouds = world.storm ? [0.34, 0.46, 0.57, 0.4, 0.51].slice(0, d.clouds).map((y, i) => ({ x: rand(0, W), y, v: (i % 2 === 0 ? 1 : -1) * d.cloudV * rand(0.85, 1.2) })) : [];
+  S.vents = world.geysers ? [-1, 1].map((sd, i) => ({ x: clamp(pc + sd * (S.padW / 2 + 0.07), 0.04, W - 0.04), off: i * (d.geyserRest + VENT.warn + VENT.erupt) / 2, last: 'idle' })) : [];
   S.scene = buildScene(world.id);
-  S.rocket = { x: sx, y: 0.25, vx: 0, vy: 0.04, tilt: 0, legs: 0, fuel: d.fuel, thrusting: false, sink: 0 };
+  S.rocket = { x: sx, y: 0.25, vx: 0, vy: 0.04, tilt: 0, legs: 0, fuel: d.fuel, thrusting: false, sink: 0, stall: 0, zapSafe: 0, sq: 0, sc: 1 };
   S.stars = [0.25, 0.58, 0.86].map((f, i) => ({
     x: clamp(lerp(sx, pc, f) + (i === 1 ? -side : side) * 0.05 * W, 0.08, W - 0.08),
     y: [0.39, 0.53, 0.67][i], got: false,
   }));
+  // The friend waits on the far side of the pad, off the star path, so saving them costs a detour.
+  const [fch, fname] = FRIENDS[world.id];
+  const fy = world.hole ? rand(0.54, 0.64) : rand(0.4, 0.6);   // below the black hole's reach, so the rescue is a dare, not a trap
+  S.friend = { ch: fch, name: fname, x: clamp(pc - side * rand(0.2, 0.32) * W, 0.1, W - 0.1), y: fy, got: false, t: 0 };
+  $('h-friend').textContent = fch; $('h-friend-chip').classList.add('dim');
   input.down = false; input.up = false; input.left = false; input.right = false;
   $('h-name').textContent = world.name;
-  $('h-grav').textContent = `Gravity ${world.gravity} m/s²`;
+  $('h-grav').textContent = gravLabel(world);
   setStarsChip();
   showScreen('play');
   say(world.intro);
 };
 const goDemo = () => {
-  S.phase = 'demo'; S.world = WORLDS[0]; S.scene = buildScene('pad'); S.parts = []; S.rocks = []; S.stars = [];
+  S.phase = 'demo'; S.world = WORLDS[0]; S.scene = buildScene('pad'); S.parts = []; S.rocks = []; S.stars = []; S.clouds = []; S.vents = []; S.fogA = 0; S.flash = 0;
+  S.friend = null; S.shake = 0; S.chainT = 0;
   S.padW = Math.min(DIFF[S.diff].padW, view.W * 0.62);
-  S.rocket = { x: view.W * 0.86, y: 0.5, vx: 0, vy: 0, tilt: 0, legs: 1, fuel: Infinity, thrusting: true, sink: 0 };
+  S.rocket = { x: view.W * 0.86, y: 0.5, vx: 0, vy: 0, tilt: 0, legs: 1, fuel: Infinity, thrusting: true, sink: 0, stall: 0, zapSafe: 0, sq: 0, sc: 1 };
   setEngine(false); hush();
 };
 
@@ -616,7 +893,7 @@ const steerAccel = () => {
   return -r.vx * 0.8;
 };
 const windAccel = () => {
-  if (S.world.id !== 'mars') return 0;
+  if (!S.world.wind) return 0;
   const gu = S.gust;
   if (S.t >= gu.next) {
     const dir = Math.random() < 0.5 ? -1 : 1;
@@ -628,30 +905,74 @@ const windAccel = () => {
   if (Math.random() < 0.5) addPart({ kind: 'streak', x: gu.a > 0 ? -0.02 : view.W + 0.02, y: rand(0.1, 0.8), vx: Math.sign(gu.a) * rand(0.9, 1.4), life: rand(0.8, 1.4), c: '#ffe2bd' });
   return gu.a;
 };
-const gustOn = () => S.world.id === 'mars' && S.phase === 'fly' && S.t < S.gust.until;
+const gustOn = () => Boolean(S.world.wind) && S.phase === 'fly' && S.t < S.gust.until;
 
 const collectStars = () => {
   const r = S.rocket; const cy = r.y - CFG.rocketH * 0.5;
   S.stars.filter((s) => !s.got && Math.hypot(s.x - r.x, s.y - cy) < CFG.starRadius).forEach((s) => {
     s.got = true; S.got += 1; setStarsChip(); sfx.star(); burst(s.x, s.y, 14, ['#ffd23f', '#fff6a8', '#ffffff'], 0.25);
+    if (S.got < 3) return;
+    S.chainT = 1.4; sfx.chain(); confetti(r.x, cy, 24, 0.6);   // all three stars in one flight
   });
 };
+const collectFriend = () => {
+  const f = S.friend; const r = S.rocket; const cy = r.y - CFG.rocketH * 0.5;
+  if (!f || f.got || Math.hypot(f.x - r.x, f.y - cy) > CFG.friendRadius) return;
+  f.got = true; f.t = 0; sfx.friend(); $('h-friend-chip').classList.remove('dim');
+  for (let i = 0; i < 8; i++) addPart({ kind: 'emo', ch: pick(['💛', '💖', '✨']), x: f.x + rand(-0.03, 0.03), y: f.y, vx: rand(-0.1, 0.1), vy: -rand(0.08, 0.2), life: rand(0.8, 1.3), s: rand(0.03, 0.045), rot: rand(-0.4, 0.4) });
+  say(`You saved ${f.name}! Now bring them home.`);
+};
+// Black hole: a pull that grows as you get close, and a point of no return.
+const holePull = () => {
+  const r = S.rocket; const h = holePos(); const cy = r.y - CFG.rocketH * 0.5;
+  const dx = h.x - r.x; const dy = h.y - cy; const d = Math.max(0.05, Math.hypot(dx, dy));
+  const a = DIFF[S.diff].hole * clamp(0.3 / d, 0.5, 3);
+  return { ax: (dx / d) * a, ay: (dy / d) * a, d };
+};
+const holeDust = () => {
+  if (!S.world.hole || Math.random() > 0.5) return;
+  const h = holePos(); const an = rand(0, Math.PI * 2); const rad = rand(0.22, 0.34);
+  addPart({ x: h.x + Math.cos(an) * rad, y: h.y + Math.sin(an) * rad * 0.6, vx: -Math.cos(an) * 0.35, vy: -Math.sin(an) * 0.22, life: 0.8, s: 0.003, c: pick(['#ffffff', '#d7c3ff', '#ffd23f']) });
+};
+const holeStep = (dt) => {
+  if (!S.world.hole) return;
+  const r = S.rocket; const p = holePull();
+  r.vx += p.ax * dt; r.vy += p.ay * dt;
+  holeDust();
+  if (p.d < CFG.holeRadius) fail('hole');
+};
+const bombTime = (cy) => (0.45 + Math.sqrt(0.2025 + 0.9 * (GY + 0.02 - cy))) / 0.45;
+const launchBomb = () => {
+  const cr = S.world.craters[S.bombN % S.world.craters.length];
+  const sx = view.W * cr.at;
+  const tx = cr.at < 0.5 ? rand(sx + 0.16 * view.W, view.W * 0.97) : rand(view.W * 0.03, sx - 0.16 * view.W);
+  S.bombN += 1;
+  S.rocks.push({ x: sx, y: cr.y, vx: (tx - sx) / bombTime(cr.y), vy: -0.45, g: 0.45, hot: true, hit: false });
+  smoke(sx, cr.y - 0.01, 3, '#ffb36b');
+};
+const launchDrifter = () => {
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  S.rocks.push({ x: dir > 0 ? -0.03 : view.W + 0.03, y: rand(0.3, 0.6), vx: dir * rand(0.12, 0.2), vy: rand(-0.015, 0.015), g: 0, hot: false, hit: false });
+};
 const updateRocks = (dt) => {
-  if (S.world.id !== 'volcano') return;
+  const w = S.world;
+  if (!w.craters && !w.drifters) return;
   S.rockT -= dt;
   if (S.rockT <= 0) {
-    S.rockT = DIFF[S.diff].rockEvery * rand(0.8, 1.2);
-    const target = rand(view.W * 0.36, view.W * 0.97);
-    S.rocks.push({ x: volcanoX(), y: 0.42, vx: (target - volcanoX()) / 2.71, vy: -0.45, hit: false });
-    smoke(volcanoX(), 0.41, 3, '#ffb36b');
+    S.rockT = DIFF[S.diff].rockEvery * rand(0.8, 1.2) * (w.rockRate || 1);
+    (w.craters ? launchBomb : launchDrifter)();
   }
   const r = S.rocket; const cy = r.y - CFG.rocketH * 0.5;
+  const h = holePos();
+  const inHole = (k) => w.hole && Math.hypot(h.x - k.x, h.y - k.y) < 0.06;
   S.rocks.forEach((k) => {
-    k.vy += 0.45 * dt; k.x += k.vx * dt; k.y += k.vy * dt;
+    if (w.hole) { const d = Math.max(0.05, Math.hypot(h.x - k.x, h.y - k.y)); k.vx += ((h.x - k.x) / d) * 0.15 * dt; k.vy += ((h.y - k.y) / d) * 0.15 * dt; }   // rocks spiral in too
+    k.vy += k.g * dt; k.x += k.vx * dt; k.y += k.vy * dt;
     if (k.hit || Math.hypot(k.x - r.x, (k.y - cy) * 0.5) > 0.045) return;
-    k.hit = true; r.vx += Math.sign(k.vx) * 0.3; r.vy += 0.06; sfx.rock(); burst(k.x, k.y, 12, ['#ff8a1f', '#ffd23f'], 0.25);
+    k.hit = true; r.vx += Math.sign(k.vx) * 0.3; r.vy += 0.06; sfx.rock(); S.shake = 0.25;
+    burst(k.x, k.y, 12, k.hot ? ['#ff8a1f', '#ffd23f'] : ['#b9bec9', '#ffffff'], 0.25);
   });
-  S.rocks = S.rocks.filter((k) => k.y < GY + 0.04 && !k.hit);
+  S.rocks = S.rocks.filter((k) => k.y < GY + 0.04 && !k.hit && k.x > -0.1 && k.x < view.W + 0.1 && !inHole(k));
 };
 const keepInside = (r) => {
   const top = CFG.rocketH + 0.07;
@@ -662,71 +983,100 @@ const keepInside = (r) => {
 
 const succeed = (off) => {
   const d = DIFF[S.diff]; const r = S.rocket;
-  const res = { ok: true, stars: S.got, bull: off < (S.padW / 2) * CFG.bullZone, soft: r.vy < d.safe * 0.5 };
+  const res = { ok: true, stars: S.got, bull: off < (S.padW / 2) * CFG.bullZone, soft: relVy() < d.safe * 0.5, rescued: Boolean(S.friend && S.friend.got) };
+  res.perfect = res.stars === 3 && res.bull && res.soft;
   S.result = res; S.phase = 'landed'; S.landT = 0; S.rideOff = r.x - padX();
-  r.y = GY; r.vx = 0; r.vy = 0; r.tilt = 0; r.thrusting = false; r.legs = 1;
+  r.y = padTop(); r.vx = 0; r.vy = 0; r.tilt = 0; r.thrusting = false; r.legs = 1;
   setEngine(false);
-  const old = bestOf(S.diff, S.world.id) || { stars: 0, bull: false, soft: false };
+  const before = totalStars();
+  const old = bestOf(S.diff, S.world.id) || { stars: 0, bull: false, soft: false, perfect: false, rescued: false };
   store.best[S.diff] = store.best[S.diff] || {};
-  store.best[S.diff][S.world.id] = { stars: Math.max(old.stars, res.stars), bull: old.bull || res.bull, soft: old.soft || res.soft };
+  store.best[S.diff][S.world.id] = { stars: Math.max(old.stars, res.stars), bull: old.bull || res.bull, soft: old.soft || res.soft, perfect: Boolean(old.perfect) || res.perfect, rescued: Boolean(old.rescued) || res.rescued };
+  res.newPaint = PAINTS.find((p) => p.need > before && p.need <= totalStars()) || null;
+  if (res.newPaint) { store.paint = res.newPaint.id; S.paint = res.newPaint; }   // the rocket changes colour right there on the pad
   save();
-  sfx.land(); smoke(r.x, GY, 8); confetti(r.x, GY - 0.1, 40, 0.7);
+  sfx.land(); smoke(r.x, r.y, 8); confetti(r.x, r.y - 0.1, 40, 0.7);
+  addPart({ kind: 'ring', x: r.x, y: r.y + 0.01, life: 0.7, s: 0.03, c: '#ffffff' });
   say(`Touchdown! ${S.world.landed}`);
+};
+const SPLASH_COLORS = { ship: ['#bfe9ff', '#ffffff', '#7fd0ff'], titan: ['#c98a3a', '#e8b860', '#7a4c18'] };
+const FAIL_FX = {
+  splash: (r) => {
+    sfx.splash();
+    for (let i = 0; i < 26; i++) addPart({ x: r.x + rand(-0.03, 0.03), y: GY + 0.05, vx: rand(-0.2, 0.2), vy: -rand(0.15, 0.5), g: 0.9, life: rand(0.6, 1.1), s: rand(0.004, 0.008), c: pick(SPLASH_COLORS[S.world.id] || SPLASH_COLORS.ship) });
+  },
+  lost: () => sfx.lost(),
+  hole: () => sfx.lost(),
+  miss: (r) => { sfx.bonk(); smoke(r.x, r.y, 12); burst(r.x, r.y - 0.02, 10, ['#ffd23f', '#ff9a3c'], 0.2); },
+  fast: (r) => FAIL_FX.miss(r),
 };
 const fail = (kind) => {
   const r = S.rocket;
   S.result = { ok: false, kind }; S.phase = 'crashed'; S.failT = 0; S.failKind = kind;
-  S.failDir = r.vx >= 0 ? 1 : -1;
+  S.failDir = r.vx >= 0 ? 1 : -1; S.rideOff = r.x - padX();
   r.thrusting = false; setEngine(false);
-  if (kind === 'splash') {
-    sfx.splash();
-    for (let i = 0; i < 26; i++) addPart({ x: r.x + rand(-0.03, 0.03), y: GY + 0.05, vx: rand(-0.2, 0.2), vy: -rand(0.15, 0.5), g: 0.9, life: rand(0.6, 1.1), s: rand(0.004, 0.008), c: pick(['#bfe9ff', '#ffffff', '#7fd0ff']) });
-    say(FAIL.splash.say);
-    return;
-  }
-  sfx.bonk(); smoke(r.x, r.y, 12); burst(r.x, r.y - 0.02, 10, ['#ffd23f', '#ff9a3c'], 0.2);
+  FAIL_FX[kind](r);
   say(FAIL[kind].say);
 };
 const checkTouchdown = () => {
-  const r = S.rocket; const d = DIFF[S.diff];
+  const r = S.rocket; const d = DIFF[S.diff]; const w = S.world;
   const off = Math.abs(r.x - padX());
   const onPad = off <= S.padW / 2 + 0.012;
-  const floor = onPad ? GY : GY + (S.world.id === 'ship' ? 0.06 : 0.02);
+  const top = padTop();
+  if (onPad && r.y < top) return;
+  if (onPad && relVy() > d.safe) { r.y = top; fail('fast'); return; }
+  if (onPad) { succeed(off); return; }
+  if (w.noGround && r.y > top + 0.03) { fail('lost'); return; }
+  if (w.noGround) return;
+  const floor = GY + (w.miss === 'splash' ? 0.06 : 0.02);
   if (r.y < floor) return;
-  r.y = floor;
-  if (!onPad) { fail(S.world.id === 'ship' ? 'splash' : 'miss'); return; }
-  if (r.vy > d.safe) { fail('fast'); return; }
-  succeed(off);
+  r.y = floor; fail(w.miss || 'miss');
+};
+const CRASH = {
+  splash: (r) => { r.tilt = lerp(r.tilt, S.failDir * 0.35, 0.05); r.sink = 0.03 + Math.sin(S.failT * 3) * 0.008; },
+  miss: (r, dt) => { r.tilt = lerp(r.tilt, S.failDir * 1.4, 1 - Math.exp(-5 * dt)); },
+  fast: (r, dt) => { r.tilt = lerp(r.tilt, S.failDir * 1.4, 1 - Math.exp(-5 * dt)); r.x = padX() + S.rideOff; r.y = padTop(); },
+  lost: (r, dt) => { r.vy += 0.25 * dt; r.y += r.vy * dt; r.x += r.vx * dt; r.tilt += S.failDir * 2 * dt; },
+  hole: (r, dt) => { r.sc = Math.max(0, r.sc - dt * 1.6); },   // quietly shrinks away; nothing to farm here
 };
 
 const PHASE = {
   demo: () => { const r = S.rocket; r.x = view.W * 0.86; r.y = 0.5 + Math.sin(S.t * 1.3) * 0.04; r.tilt = Math.sin(S.t * 0.9) * 0.05; },
-  ready: () => { S.rocket.y = 0.25 + Math.sin(S.t * 2.2) * 0.008; S.rocket.thrusting = Math.sin(S.t * 9) > -0.3; },
+  ready: (dt) => {
+    S.rocket.y = 0.25 + Math.sin(S.t * 2.2) * 0.008; S.rocket.thrusting = Math.sin(S.t * 9) > -0.3;
+    moveClouds(dt); updateVents(); holeDust();
+  },
   fly: (dt) => {
-    const d = DIFF[S.diff]; const r = S.rocket;
-    r.thrusting = (input.down || input.up) && r.fuel > 0;
-    const ay = d.g * S.world.gmul - (r.thrusting ? CFG.thrust * d.g : 0);
+    const d = DIFF[S.diff]; const r = S.rocket; const w = S.world;
+    r.stall = Math.max(0, r.stall - dt); r.zapSafe = Math.max(0, r.zapSafe - dt);
+    r.thrusting = (input.down || input.up) && r.fuel > 0 && r.stall <= 0;
+    const ay = d.g * w.gmul - (r.thrusting ? CFG.thrust * d.g : 0) + geyserAccel() - (w.drag || 0) * r.vy;
     r.vx += (steerAccel() + windAccel()) * dt; r.vy += ay * dt;
     r.x += r.vx * dt; r.y += r.vy * dt;
     if (r.thrusting) r.fuel -= dt;
     keepInside(r);
     S.ceilT = r.y <= CFG.rocketH + 0.075 ? S.ceilT + dt : 0;
     r.tilt = lerp(r.tilt, clamp(r.vx * 0.8, -0.3, 0.3), 1 - Math.exp(-8 * dt));
-    r.legs = clamp(r.legs + (GY - r.y < CFG.legsAt ? dt * 2.5 : -dt * 2.5), 0, 1);
+    r.legs = clamp(r.legs + (padTop() - r.y < CFG.legsAt ? dt * 2.5 : -dt * 2.5), 0, 1);
     if (r.thrusting && Math.random() < 0.5) addPart({ kind: 'smoke', x: r.x + rand(-0.01, 0.01), y: r.y + 0.05, vx: rand(-0.05, 0.05), vy: rand(0.1, 0.25), life: rand(0.3, 0.6), s: rand(0.008, 0.014), c: '#f1efe9' });
     setEngine(r.thrusting);
-    collectStars(); updateRocks(dt); checkTouchdown();
+    if (S.friend && S.friend.got) S.friend.t += dt;
+    if (padTop() - r.y < 0.42 && speedState() === 'ok' && Math.abs(r.x - padX()) < S.padW / 2) once('nice', () => say(pick(['Nice and slow!', 'Looking good!', 'Easy does it!', 'Steady, steady!'])));
+    collectStars(); collectFriend(); updateRocks(dt); moveClouds(dt); zapCheck(); updateVents(); holeStep(dt);
+    if (S.phase === 'fly') checkTouchdown();
   },
   landed: (dt) => {
     S.landT += dt;
-    S.rocket.x = padX() + S.rideOff;
+    S.rocket.x = padX() + S.rideOff; S.rocket.y = padTop();
+    S.rocket.sq = Math.sin(clamp(S.landT / 0.4, 0, 1) * Math.PI) * 0.8;
+    if (S.result.newPaint && S.landT > 2.2) once('unlock', sfx.unlock);
+    S.clouds.forEach((c) => { c.y -= dt * 0.3; });
     CELEBRATE_FX[S.world.id](dt);
     if (S.landT > CFG.celebrateSecs) showCard();
   },
   crashed: (dt) => {
-    const r = S.rocket; S.failT += dt;
-    if (S.failKind === 'splash') { r.tilt = lerp(r.tilt, S.failDir * 0.35, 0.05); r.sink = 0.03 + Math.sin(S.failT * 3) * 0.008; }
-    if (S.failKind !== 'splash') r.tilt = lerp(r.tilt, S.failDir * 1.4, 1 - Math.exp(-5 * dt));
+    S.failT += dt;
+    CRASH[S.failKind](S.rocket, dt);
     if (S.failT > 1.5) showCard();
   },
 };
@@ -798,6 +1148,75 @@ const CELEBRATE = {
   },
 };
 
+const rainbow = (cx, cy, rad, k) => {
+  ['#ff5d5d', '#ff9a3c', '#ffd23f', '#2fd39a', '#5cc8ff', '#9b6bff'].forEach((c, i) => {
+    ctx.strokeStyle = c; ctx.lineWidth = 0.014; ctx.lineCap = 'butt'; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.arc(cx, cy, rad - i * 0.014, Math.PI, Math.PI + Math.PI * k); ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+};
+Object.assign(CELEBRATE_FX, {
+  storm: (dt) => CELEBRATE_FX.pad(dt),
+  ice: () => {
+    if (Math.random() > 0.5) return;
+    addPart({ kind: 'conf', x: rand(0, view.W), y: -0.02, vx: rand(-0.03, 0.03), vy: rand(0.1, 0.2), g: 0.02, life: rand(2.5, 4), s: rand(0.006, 0.01), c: pick(['#ffffff', '#cfeaff', '#9fd4ff']), rot: rand(0, 6), vr: rand(-3, 3) });
+  },
+  titan: () => {},
+  rock: () => {
+    if (Math.random() > 0.1) return;
+    burst(padX() + rand(-0.15, 0.15), padTop() + rand(0, 0.1), 8, ['#7df9ff', '#ffffff', '#ff8be0'], 0.18); sfx.pop();
+  },
+  io: () => {
+    if (S.landT > 2) once('roar', sfx.roar);
+    if (S.landT > 3.8 || Math.random() > 0.7) return;
+    const c = pick(S.world.craters);
+    confetti(view.W * c.at + rand(-0.02, 0.02), c.y, 2, 0.9);
+  },
+  hole: () => {
+    if (S.landT < 3.8 && Math.random() < 0.5) { const h = holePos(); confetti(h.x, h.y, 2, 0.7); }   // the hole gives everything back
+    if (S.landT > 1.2) once('whee', () => { tone(600, 0.15, { type: 'square', vol: 0.08 }); tone(900, 0.2, { type: 'square', vol: 0.08, delay: 0.12 }); });
+  },
+});
+Object.assign(CELEBRATE, {
+  storm: (t, r) => {
+    rainbow(view.W / 2, GY + 0.02, Math.min(0.52, view.W * 0.47), ease(t / 1.8));
+    emoji('🦸', ((t * 0.28) % 1.3 - 0.15) * view.W, 0.3 + Math.sin(t * 2.2) * 0.04, 0.09, -0.3);
+    if (t > 1.8) bubble(`Super landing, ${CFG.pilot}!`, r.x, GY - CFG.rocketH - 0.09, 0.034);
+  },
+  ice: (t, r) => {
+    const v = S.vents[0] || { x: r.x - 0.2 };
+    emoji('🐙', v.x, GY + 0.07 - ease((t - 0.8) / 0.8) * 0.12, 0.085, Math.sin(t * 5) * 0.2);
+    oval(v.x, GY + 0.065, 0.06, 0.03, '#9cc9e6');
+    if (t > 1.8) bubble(`Hello, ${CFG.pilot}!`, v.x, GY - 0.17, 0.034);
+  },
+  titan: (t, r) => {
+    emoji('⛵', lerp(-0.1, view.W + 0.1, (t * 0.14) % 1), GY + 0.025, 0.09);
+    const tau = (t * 0.6) % 1;
+    emoji('🦑', clamp(r.x + S.padW / 2 + 0.16, 0.06, view.W - 0.06), GY + 0.08 - Math.sin(tau * Math.PI) * 0.17, 0.07, (tau - 0.5) * 1.2);
+    if (t > 1.8) bubble(`Ahoy, ${CFG.pilot}!`, r.x, GY - CFG.rocketH - 0.09, 0.034);
+  },
+  rock: (t, r) => {
+    const px = padX(); const py = padTop(); const k = ease(t / 1.2);
+    [0, 1, 2, 3, 4].forEach((i) => {
+      const a = t * 1.4 + i * 1.2566;
+      emoji('💎', px + Math.cos(a) * (S.padW / 2 + 0.1) * k, py + 0.05 + Math.sin(a) * 0.11 * k, 0.05);
+    });
+    emoji('🤖', r.x + (r.x > px ? -0.075 : 0.075), py - 0.035 - Math.abs(Math.sin(t * 5)) * 0.015, 0.065 * ease(t / 0.6));
+    if (t > 1.8) bubble('Treasure rock!', r.x, py - CFG.rocketH - 0.09, 0.034);
+  },
+  io: (t, r) => {
+    emoji('🐉', view.W / 2 + Math.sin(t * 0.9) * view.W * 0.34, 0.3 + Math.sin(t * 1.8) * 0.07, 0.17, 0, Math.cos(t * 0.9) > 0);
+    if (t > 1.8) bubble(`${CFG.pilot} is a master pilot!`, r.x, GY - CFG.rocketH - 0.09, 0.032);
+  },
+  hole: (t, r) => {
+    const h = holePos();
+    emoji('🛸', h.x + Math.cos(t * 1.1) * 0.2, h.y + Math.sin(t * 1.1) * 0.1, 0.085);
+    const ax = clamp(r.x + S.padW / 2 + 0.1, 0.08, view.W - 0.08);
+    emoji('🧑‍🚀', ax, GY - 0.02 - Math.abs(Math.sin(t * 3)) * 0.05, 0.08);
+    if (t > 1.8) bubble(`Nothing can stop ${CFG.pilot}!`, r.x, GY - CFG.rocketH - 0.09, 0.034);
+  },
+});
+
 /* ================= HUD ON THE CANVAS ================= */
 const drawGauges = () => {
   const d = DIFF[S.diff]; const r = S.rocket;
@@ -807,7 +1226,7 @@ const drawGauges = () => {
   const safeH = gh * (d.safe / max);
   box(gx, gy, gw, gh - safeH, 0.006, '#ff5d6c');
   box(gx, gy + gh - safeH, gw, safeH, 0.006, '#2fd39a');
-  const v = clamp(S.phase === 'fly' ? r.vy : 0, 0, max);
+  const v = clamp(S.phase === 'fly' ? relVy() : 0, 0, max);
   const ny = gy + gh - gh * (v / max);
   box(gx - 0.012, ny - 0.006, gw + 0.024, 0.012, 0.006, '#fff');
   text('SPEED', gx + gw / 2 + 0.012, gy - 0.03, 0.022, { stroke: '#1a1c4a' });
@@ -823,8 +1242,8 @@ const drawHints = () => {
   const r = S.rocket; const px = padX();
   if (S.phase === 'ready') {
     const bob = Math.sin(S.t * 5) * 0.012;
-    text('LAND HERE', px, GY - 0.13 + bob, 0.036, { stroke: '#1a1c4a', color: '#ffd23f' });
-    text('▼', px, GY - 0.075 + bob, 0.05, { stroke: '#1a1c4a', color: '#ffd23f' });
+    text('LAND HERE', px, padTop() - 0.13 + bob, 0.036, { stroke: '#1a1c4a', color: '#ffd23f' });
+    text('▼', px, padTop() - 0.075 + bob, 0.05, { stroke: '#1a1c4a', color: '#ffd23f' });
     const size = Math.min(0.05, view.W * 0.068);
     const cx = view.W / 2 + size * 0.7;
     text('Hold to fire the engine', cx, 0.945, size, { stroke: '#1a1c4a' });
@@ -834,9 +1253,36 @@ const drawHints = () => {
   if (S.phase !== 'fly') return;
   if (S.ceilT > 1.2) text('Let go to come down', view.W / 2, 0.36, Math.min(0.042, view.W * 0.07), { stroke: '#1a1c4a' });
   if (gustOn()) text(S.gust.a > 0 ? '💨 WIND ▶' : '◀ WIND 💨', view.W / 2, 0.2, 0.036, { stroke: '#7d3420', color: '#fff3df' });
+  if (S.chainT > 0) text('STAR CHAIN!', view.W / 2, 0.24, Math.min(0.07, view.W * 0.1) * (0.5 + 0.5 * ease((1.4 - S.chainT) / 0.3)), { stroke: '#1a1c4a', color: '#ffd23f' });
   if (r.fuel <= 0) text('No fuel!', r.x, r.y - CFG.rocketH - 0.04, 0.034, { stroke: '#fff', color: '#e0263c' });
-  if (speedState() !== 'fast' || GY - r.y > 0.32 || Math.sin(S.t * 14) < 0) return;
+  if (r.stall > 0) { text('ZAP! Engine off', clamp(r.x, 0.2, view.W - 0.2), r.y - CFG.rocketH - 0.04, 0.036, { stroke: '#1a1c4a', color: '#fff36b' }); return; }
+  if (speedState() !== 'fast' || padTop() - r.y > 0.32 || Math.sin(S.t * 14) < 0) return;
   text('TOO FAST!', clamp(r.x, 0.14, view.W - 0.14), r.y - CFG.rocketH - 0.04, 0.04, { stroke: '#fff', color: '#e0263c' });
+};
+const drawFriend = () => {
+  const f = S.friend; const r = S.rocket;
+  if (!f || S.phase === 'demo' || S.phase === 'crashed') return;
+  if (!f.got) {   // waiting on a balloon
+    if (S.phase !== 'ready' && S.phase !== 'fly') return;
+    const y = f.y + Math.sin(S.t * 2.4) * 0.012; const sway = Math.sin(S.t * 1.7) * 0.01;
+    glowDisc(f.x, y, 0.012, 'rgba(255,255,255,0)', 'rgba(255,230,120,.5)');
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.002; ctx.beginPath(); ctx.moveTo(f.x, y - 0.03); ctx.lineTo(f.x + sway, y - 0.085); ctx.stroke();
+    emoji('🎈', f.x + sway, y - 0.11, 0.075);
+    emoji(f.ch, f.x, y, 0.07, Math.sin(S.t * 3) * 0.15);
+    bubble('Help!', f.x, y - 0.19, 0.028);
+    return;
+  }
+  if (S.phase === 'fly') {   // riding on the side of the rocket
+    const lx = CFG.rocketW / 2 + 0.022; const ly = -CFG.rocketH * 0.45;
+    const c = Math.cos(r.tilt); const s = Math.sin(r.tilt);
+    emoji(f.ch, r.x + lx * c - ly * s, r.y + lx * s + ly * c, 0.055, r.tilt);
+    if (f.t < 1.6) bubble('Thanks!', r.x, r.y - CFG.rocketH - 0.05, 0.03);
+    return;
+  }
+  const dir = r.x > padX() ? -1 : 1; const k = ease(S.landT / 0.6);   // landed: hop off and cheer
+  const x = r.x + dir * 0.065 * k;
+  emoji(f.ch, x, padTop() - 0.03 - Math.abs(Math.sin(S.landT * 6)) * 0.03 * k, 0.07, Math.sin(S.landT * 6) * 0.2);
+  if (S.landT > 0.5 && S.landT < 1.7) bubble(`Thanks, ${CFG.pilot}!`, x, padTop() - 0.12, 0.03);
 };
 const drawStars = () => {
   if (S.phase !== 'ready' && S.phase !== 'fly') return;
@@ -845,21 +1291,31 @@ const drawStars = () => {
     emoji('⭐', s.x, s.y + Math.sin(S.t * 3 + i) * 0.008, 0.062, Math.sin(S.t * 2 + i) * 0.2);
   });
 };
-const drawRocks = () => S.rocks.forEach((k) => { glowDisc(k.x, k.y, 0.016, '#5a2a1a', 'rgba(255,140,30,.75)'); disc(k.x - 0.004, k.y - 0.004, 0.006, '#ff9a3c'); });
+const drawRocks = () => S.rocks.forEach((k) => {
+  if (!k.hot) { oval(k.x, k.y, 0.02, 0.016, '#8a8f9c'); disc(k.x - 0.006, k.y - 0.004, 0.005, '#6c7180'); return; }
+  glowDisc(k.x, k.y, 0.016, '#5a2a1a', 'rgba(255,140,30,.75)'); disc(k.x - 0.004, k.y - 0.004, 0.006, '#ff9a3c');
+});
 
 /* ================= FRAME ================= */
 const draw = () => {
   const k = view.dpr * view.S;
   ctx.setTransform(k, 0, 0, k, 0, 0);
+  if (S.shake > 0) { ctx.translate(-0.01 + rand(-1, 1) * 0.03 * S.shake, -0.01 + rand(-1, 1) * 0.03 * S.shake); ctx.scale(1.02, 1.02); }
   BACKDROP[S.world.id](S.t);
+  drawVents();
   if (S.phase !== 'demo') drawPad();
   drawStars(); drawRocks();
   if (S.phase !== 'demo' || view.W >= 1.15) drawRocket(S.rocket);
+  drawFriend();
+  drawStorm();
   if (S.phase === 'landed') CELEBRATE[S.world.id](S.landT, S.rocket);
+  if (S.phase === 'landed' && S.result.newPaint && S.landT > 2.2) text(`New paint: ${S.result.newPaint.name}!`, view.W / 2, 0.42, Math.min(0.06, view.W * 0.08), { stroke: '#1a1c4a', color: '#fff' });
   drawParts();
   drawFront(S.t);
+  drawFog();
   if (S.phase === 'ready' || S.phase === 'fly') drawGauges();
   drawHints();
+  if (S.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${clamp(S.flash * 2.5, 0, 0.8)})`; ctx.fillRect(0, 0, view.W, 1); }
   if (S.phase !== 'landed' || S.landT > 1.8) return;
   const size = Math.min(0.12, view.W * 0.15) * (0.6 + 0.4 * ease(S.landT / 0.35));
   text('TOUCHDOWN!', view.W / 2, 0.3, size, { stroke: '#1a1c4a', color: '#ffd23f' });
@@ -868,6 +1324,9 @@ const frame = (now) => {
   const dt = Math.min(0.033, (now - S.last) / 1000 || 0);
   S.last = now; S.t += dt;
   updateParts(dt);
+  const fogTarget = S.world.fog && (S.phase === 'fly' || S.phase === 'crashed') ? 1 : 0;
+  S.fogA = clamp(S.fogA + clamp(fogTarget - S.fogA, -dt / 1.2, dt / 1.2), 0, 1);
+  S.flash = Math.max(0, S.flash - dt); S.shake = Math.max(0, S.shake - dt); S.chainT = Math.max(0, S.chainT - dt);
   PHASE[S.phase](dt);
   draw();
   requestAnimationFrame(frame);
@@ -877,7 +1336,7 @@ const resize = () => {
   view.dpr = Math.min(window.devicePixelRatio || 1, 2);
   view.S = Math.max(1, b.height); view.W = Math.max(0.3, b.width / view.S);
   cv.width = Math.round(b.width * view.dpr); cv.height = Math.round(b.height * view.dpr);
-  S.padW = Math.min(DIFF[S.diff].padW, view.W * 0.62);
+  S.padW = Math.min(DIFF[S.diff].padW * (S.world.padScale || 1), view.W * 0.62);
 };
 
 /* ================= SCREENS ================= */
@@ -892,22 +1351,55 @@ const buildDiffs = () => {
     row.appendChild(b);
   });
 };
-const buildMap = () => {
-  const grid = $('worlds'); grid.textContent = '';
-  const next = WORLDS.find((w) => !bestOf(S.diff, w.id));
-  WORLDS.forEach((w) => {
-    const best = bestOf(S.diff, w.id);
-    const n = best ? best.stars : 0;
+const buildPaints = () => {
+  const row = $('paints'); row.textContent = '';
+  const have = totalStars();
+  PAINTS.forEach((p) => {
+    const locked = p.need > have;
     const b = document.createElement('button');
-    b.className = w === next ? 'world next' : 'world'; b.id = `w-${w.id}`;
-    b.innerHTML = `<span class="w-icon">${w.icon}</span><span class="w-name">${w.name}</span>`
-      + `<span class="w-stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`
-      + `<span class="w-grav">Gravity ${w.gravity} m/s²</span>`
-      + (best ? '<span class="w-done">✓ Landed</span>' : '');
-    b.addEventListener('click', () => { sfx.tap(); startMission(w); });
-    grid.appendChild(b);
+    b.className = locked ? 'paint locked' : 'paint'; b.id = `p-${p.id}`;
+    b.setAttribute('aria-pressed', String(p.id === S.paint.id));
+    b.innerHTML = `<span class="sw" style="background:linear-gradient(135deg,${p.body[0]},${p.body[2]})"></span>${locked ? `🔒 ⭐${p.need}` : p.name}`;
+    b.addEventListener('click', () => {
+      sfx.tap();
+      if (locked) { say(`Collect ${p.need} stars to unlock ${p.name}.`); return; }
+      S.paint = p; store.paint = p.id; save(); buildPaints();
+    });
+    row.appendChild(b);
   });
+  const np = nextPaint();
+  $('p-hint').textContent = np ? `🎨 Paint shop · ⭐ ${have} stars · next paint at ⭐ ${np.need}` : `🎨 Paint shop · ⭐ ${have} stars · every paint unlocked!`;
+};
+const TIERS = [[1, 'Home missions'], [2, 'Far-out challenges'], [3, 'Super mission']];
+const worldCard = (w, isNext) => {
+  const best = bestOf(S.diff, w.id);
+  const n = best ? best.stars : 0;
+  const [fch] = FRIENDS[w.id];
+  const done = best
+    ? `<span class="w-done">${best.perfect ? '🏅 Perfect' : '✓ Landed'}${best.rescued ? ` · ${fch}` : ''}</span>`
+    : `<span class="w-done w-want">${fch} ?</span>`;
+  const b = document.createElement('button');
+  b.className = isNext ? 'world next' : 'world'; b.id = `w-${w.id}`;
+  b.innerHTML = `<span class="w-icon">${w.icon}</span><span class="w-name">${w.name}</span>`
+    + `<span class="w-stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`
+    + `<span class="w-grav">${gravLabel(w)}</span>`
+    + done;
+  b.addEventListener('click', () => { sfx.tap(); startMission(w); });
+  return b;
+};
+const buildMap = () => {
+  const root = $('worlds'); root.textContent = '';
+  const next = WORLDS.find((w) => !bestOf(S.diff, w.id));
+  TIERS.forEach(([tier, label]) => {
+    const head = document.createElement('div'); head.className = 'tier-label'; head.textContent = label;
+    const row = document.createElement('div'); row.className = 'tier';
+    WORLDS.filter((w) => w.tier === tier).forEach((w) => row.appendChild(worldCard(w, w === next)));
+    root.appendChild(head); root.appendChild(row);
+  });
+  const saved = WORLDS.filter((w) => (bestOf(S.diff, w.id) || {}).rescued).length;
+  $('m-stars').textContent = `⭐ ${totalStars()} stars · ${DIFF[S.diff].icon} ${DIFF[S.diff].label} · friends saved ${saved} / ${WORLDS.length}`;
   $('trophy').hidden = Boolean(next);
+  $('trophy').textContent = saved === WORLDS.length ? '🏆 Master Rocket Pilot and 🦸 Rescue Hero! Every friend is safe.' : '🏆 Master Rocket Pilot! Now go back and save every friend.';
 };
 const openMap = () => { goDemo(); buildMap(); showScreen('map'); };
 const nextWorld = () => WORLDS[WORLDS.indexOf(S.world) + 1] || null;
@@ -921,20 +1413,23 @@ const showCard = () => {
   $('b-primary').focus({ preventScroll: true });
   if (!res.ok) {
     $('c-title').textContent = FAIL[res.kind].title;
-    $('c-tip').textContent = `${FAIL[res.kind].tip} Every engineer tries again!`;
+    const tip = (res.kind !== 'fast' && S.world.missTip) || FAIL[res.kind].tip;
+    $('c-tip').textContent = `${tip} Every engineer tries again!`;
     $('b-primary').textContent = 'Try again 🚀';
     return;
   }
   $('c-title').textContent = S.world.landed;
   $('c-stars').textContent = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
-  const badges = [res.bull ? '🎯 Bullseye' : '', res.soft ? '🪶 Soft landing' : ''].filter(Boolean);
+  const badges = res.perfect ? ['🏅 Perfect landing!'] : [res.bull ? '🎯 Bullseye' : '', res.soft ? '🪶 Soft landing' : ''].filter(Boolean);
+  if (res.rescued) badges.push(`${S.friend.ch} Saved ${S.friend.name}!`);
+  if (res.newPaint) badges.push(`🎨 New paint: ${res.newPaint.name}!`);
   $('c-badges').innerHTML = badges.map((b) => `<span class="badge">${b}</span>`).join('');
   $('c-fact').textContent = S.world.fact;
   $('b-primary').textContent = nw ? `Next: ${nw.name} ▶` : 'See the map 🏆';
 };
 
 $('b-play').addEventListener('click', () => { initAudio(); sfx.tap(); openMap(); });
-$('b-back').addEventListener('click', () => { sfx.tap(); goDemo(); showScreen('title'); });
+$('b-back').addEventListener('click', () => { sfx.tap(); goDemo(); buildPaints(); showScreen('title'); });
 $('b-home').addEventListener('click', () => { sfx.tap(); openMap(); });
 $('b-map').addEventListener('click', () => { sfx.tap(); openMap(); });
 $('b-again').addEventListener('click', () => { sfx.tap(); startMission(S.world); });
@@ -978,8 +1473,8 @@ window.addEventListener('resize', resize);
 
 /* ================= GO ================= */
 $('t-eyebrow').textContent = `${CFG.rocketName} · Mission: come home`;
-resize(); goDemo(); buildDiffs(); paintMute();
-window.LTR = { S, CFG, DIFF, WORLDS, view, padX, startMission, succeed, fail };   // handy for tuning from the console
+resize(); goDemo(); buildDiffs(); buildPaints(); paintMute();
+window.LTR = { S, CFG, DIFF, WORLDS, PAINTS, FRIENDS, view, padX, padTop, padVy, holePos, startMission, succeed, fail };   // handy for tuning from the console
 requestAnimationFrame(frame);
 })();
 </script>
