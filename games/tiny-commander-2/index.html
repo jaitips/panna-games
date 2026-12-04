@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tiny Commander 2: Gold Base</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:'Fredoka',system-ui,sans-serif;touch-action:manipulation}
+#stage{position:absolute;left:50%;top:50%;width:1200px;height:700px;transform-origin:center;overflow:hidden;border-radius:6px}
+#cv{position:absolute;left:0;top:0;width:1200px;height:700px;touch-action:none}
+#hud{position:absolute;left:0;top:0;right:0;height:68px;display:flex;align-items:center;gap:8px;padding:8px 12px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.hbtn{width:48px;height:48px;border-radius:15px;border:none;background:#fff;box-shadow:0 4px 0 #94a3b8;font-size:24px;cursor:pointer;font-family:inherit;flex:none}
+.hbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #94a3b8}
+.hbtn.on{background:#fde68a}
+.pill{background:rgba(255,255,255,.93);border-radius:16px;padding:0 14px;font-size:20px;font-weight:600;color:#1e293b;box-shadow:0 4px 0 rgba(0,0,0,.12);display:flex;align-items:center;gap:8px;height:48px;white-space:nowrap}
+#goal.pop{animation:gpop .5s}
+@keyframes gpop{40%{transform:scale(1.12);background:#bbf7d0}}
+#money{color:#a16207;min-width:118px;justify-content:center;font-size:24px}
+#enemy{color:#b91c1c}
+.spacer{flex:1}
+#bar{position:absolute;left:0;right:0;bottom:0;height:112px;display:flex;justify-content:center;align-items:center;gap:7px;background:linear-gradient(#fde68a,#fbbf24);border-top:5px solid #f59e0b}
+.btn{position:relative;width:86px;height:90px;border:none;border-radius:18px;background:#fff;box-shadow:0 6px 0 #d97706;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;overflow:visible}
+.btn img{height:48px;pointer-events:none}
+.btn .lbl{font-size:14px;font-weight:600;color:#334155;line-height:1;pointer-events:none;white-space:nowrap}
+.btn .cost{position:absolute;top:-11px;right:-8px;background:#a16207;color:#fff;font-size:13px;font-weight:600;border-radius:11px;padding:2px 7px;pointer-events:none}
+.btn .q{position:absolute;top:-11px;left:-8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700;border-radius:11px;padding:1px 7px;pointer-events:none;display:none}
+.btn .prog{position:absolute;left:8px;right:8px;bottom:5px;height:6px;border-radius:3px;background:#e2e8f0;overflow:hidden;display:none;pointer-events:none}
+.btn .prog i{display:block;height:100%;width:0;background:#22c55e}
+.btn.off{opacity:.5}
+.btn.lock{opacity:.38;filter:grayscale(.8)}
+.btn.sel{background:#dbeafe;outline:5px solid #3b82f6}
+.btn.hint{animation:glow .8s infinite alternate}
+.btn.hint::after{content:'👇';position:absolute;left:50%;top:-44px;transform:translateX(-50%);font-size:34px;animation:bob .6s infinite alternate}
+@keyframes bob{to{top:-36px}}
+@keyframes glow{from{box-shadow:0 6px 0 #d97706,0 0 0 0 #22c55e}to{box-shadow:0 6px 0 #d97706,0 0 0 9px #22c55e}}
+.btn:active{transform:translateY(4px)}
+.btn.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.btn.cmd{width:96px}
+.btn.atk{background:#fee2e2}
+.btn.atk .lbl{color:#b91c1c}
+.btn.home .lbl{color:#1d4ed8}
+.btn .big{font-size:40px;line-height:1.1;pointer-events:none}
+.sep{width:4px;height:70px;background:#f59e0b;border-radius:2px;margin:0 3px}
+.glabel{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;font-weight:700;color:#92400e;letter-spacing:1px}
+#toast{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:54px;font-weight:700;color:#fff;-webkit-text-stroke:3px #1e293b;paint-order:stroke fill;text-shadow:0 5px 0 #1e293b;opacity:0;pointer-events:none;white-space:nowrap}
+#toast.show{animation:toast 2.2s ease-out}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%)}}
+#overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.45)}
+#overlay.show{display:flex}
+.card{background:#fff;border-radius:32px;padding:24px 36px 28px;max-width:900px;text-align:center;box-shadow:0 12px 0 rgba(0,0,0,.18);animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.card h2{font-size:40px;color:#1e3a8a;margin-bottom:6px}
+.card p{font-size:22px;color:#334155;line-height:1.35;margin:8px 0}
+.cbtns{display:flex;gap:16px;justify-content:center;margin-top:18px}
+.cbtn{font-family:inherit;font-size:26px;font-weight:700;border:none;border-radius:22px;padding:13px 28px;cursor:pointer;color:#fff;background:#3b82f6;box-shadow:0 6px 0 #1d4ed8}
+.cbtn.green{background:#22c55e;box-shadow:0 6px 0 #15803d}
+.cbtn.gray{background:#94a3b8;box-shadow:0 6px 0 #64748b}
+.cbtn.red{background:#ef4444;box-shadow:0 6px 0 #b91c1c}
+.cbtn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.ic{height:52px;vertical-align:middle}
+.chain{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.chain>div{background:#f1f5f9;border-radius:18px;padding:6px 4px;font-size:16px;font-weight:600;color:#475569;display:flex;flex-direction:column;align-items:center}
+.chain .ar{font-size:18px;color:#94a3b8}
+.rps{display:flex;gap:12px;justify-content:center;margin:10px 0}
+.rps>div{background:#f1f5f9;border-radius:18px;padding:4px 10px;display:flex;align-items:center;gap:4px;font-size:17px;font-weight:600;color:#475569}
+.rps .ic{height:44px}
+.stars{font-size:62px;letter-spacing:8px;color:#facc15;-webkit-text-stroke:2px #ca8a04}
+.stars .dim{color:#e2e8f0;-webkit-text-stroke:2px #cbd5e1}
+.menu{max-width:1000px;padding:26px 34px}
+.menu h1{font-size:62px;line-height:1;color:#2563eb;text-shadow:0 5px 0 #bfdbfe}
+.menu .sub{font-size:22px;color:#475569;margin:6px 0 4px}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.levels.train{grid-template-columns:repeat(7,1fr);gap:8px}
+.sect{font-size:20px;font-weight:700;color:#475569;text-align:left;margin:12px 4px 8px}
+.tile.small{padding:10px 4px 8px;border-radius:20px}
+.tile.small .em{font-size:38px}
+.tile.small b{font-size:15px}
+.tile.small span{font-size:12px}
+.tile.small .st{font-size:18px}
+.row .arr{font-size:30px;color:#94a3b8;font-weight:700;margin:0 4px}
+.row{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 0}
+#bar.few{gap:14px}
+#bar.few .btn{width:112px;height:94px}
+#bar.few .btn img{height:54px}
+#bar.few .btn .lbl{font-size:16px}
+.tile{font-family:inherit;border:none;border-radius:26px;padding:12px 10px 10px;cursor:pointer;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .1s}
+.tile:hover{transform:translateY(-3px)}
+.tile:active{transform:translateY(4px)}
+.tile .em{font-size:56px;line-height:1.1}
+.tile b{font-size:25px}
+.tile span{font-size:17px;opacity:.95}
+.tile .st{font-size:26px;letter-spacing:3px;color:#fde047;-webkit-text-stroke:1px #a16207}
+.tile.locked{filter:grayscale(1);opacity:.6}
+#tray{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);display:none;gap:8px;padding:14px 14px 16px;background:#fff7d6;border:5px solid #f59e0b;border-radius:24px;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+#tray.show{display:flex;animation:pop .25s cubic-bezier(.2,1.6,.4,1)}
+.link{font-family:inherit;background:none;border:none;color:#94a3b8;font-size:15px;margin-top:14px;cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud" style="display:none">
+    <button class="hbtn" id="homeBtn" title="Menu">🏠</button>
+    <div class="pill" id="goal"></div>
+    <div class="spacer"></div>
+    <div class="pill" id="enemy" title="Grumpy army">👾 0</div>
+    <div class="pill" id="money">💰 0</div>
+    <button class="hbtn" id="spdBtn" title="Speed">⏩</button>
+    <button class="hbtn" id="voiceBtn" title="Voice">🗣️</button>
+    <button class="hbtn" id="muteBtn" title="Sound">🔊</button>
+  </div>
+  <div id="bar" style="display:none"></div>
+  <div id="tray"></div>
+  <div id="toast"></div>
+  <div id="overlay"></div>
+</div>
+<script>
+'use strict';
+// ======================= CONFIG =======================
+const W = 1200, H = 700;
+// Two maps: 'small' fits one screen (training), 'big' scrolls (Big Battles)
+const MAPS = {
+  small: { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 572 },
+    pcols: [200, 272, 344, 416], ecols: [1000, 928, 856, 784], rows: [175, 255, 335, 415, 495],
+    hq: { x: 85, y: 345 }, fort: { x: 1115, y: 345 }, home: { x: 470, y: 345 }, guard: { x: 810, y: 345 },
+    mines: [{ x: 510, y: 168, max: 1200 }, { x: 510, y: 518, max: 1200 }, { x: 600, y: 343, max: 2000 },
+      { x: 690, y: 168, max: 1200 }, { x: 690, y: 518, max: 1200 }],
+    aiRowOff: 0, myZone: [150, 125, 315, 450], foeZone: [735, 125, 315, 450], valley: [470, 120, 260, 460], waveY: [190, 530] },
+  big: { WW: 2400, WH: 1100, field: { x0: 20, x1: 2380, y0: 125, y1: 1060 },
+    pcols: [240, 312, 384, 456, 528], ecols: [2160, 2088, 2016, 1944, 1872], rows: [290, 370, 450, 530, 610, 690, 770],
+    hq: { x: 110, y: 560 }, fort: { x: 2290, y: 560 }, home: { x: 620, y: 560 }, guard: { x: 1780, y: 560 },
+    mines: [{ x: 645, y: 330, max: 1500 }, { x: 645, y: 800, max: 1500 }, { x: 1000, y: 210, max: 1400 }, { x: 1000, y: 920, max: 1400 },
+      { x: 1200, y: 560, max: 2500 }, { x: 1400, y: 210, max: 1400 }, { x: 1400, y: 920, max: 1400 },
+      { x: 1755, y: 330, max: 1500 }, { x: 1755, y: 800, max: 1500 }],
+    aiRowOff: 1, myZone: [190, 250, 370, 580], foeZone: [1840, 250, 370, 580], valley: [620, 150, 1160, 860], waveY: [300, 820] },
+};
+const MAP = {};
+function setMap(name) { Object.assign(MAP, MAPS[name]); MAP.name = name; }
+setMap('small');
+// where each team's army marches when it presses ATTACK (the other team's command building)
+const attackFlag = (team = 'me') => team === 'me' ? { x: MAP.fort.x - 70, y: MAP.fort.y } : { x: MAP.hq.x + 70, y: MAP.hq.y };
+// each team's build grid columns ('me' builds on the left, 'foe' on the right)
+const COLS = team => team === 'me' ? MAP.pcols : MAP.ecols;
+const MINE_REGROW = 1.5;
+const UT = {
+  robot: { hp: 10, spd: 55, dmg: 2, cd: 0.8, rng: 70, cost: 50, time: 3, from: 'barracks', name: 'Robot' },
+  tank:  { hp: 22, spd: 40, dmg: 4, cd: 1.3, rng: 90, cost: 100, time: 5, from: 'factory', name: 'Tank' },
+  plane: { hp: 12, spd: 90, dmg: 3, cd: 1.0, rng: 80, cost: 120, time: 5, from: 'airfield', name: 'Jet' },
+  harv:  { hp: 25, spd: 48, cost: 120, time: 5, from: 'refinery', name: 'Digger', carry: 50, dig: 2.5 },
+  eng:   { hp: 10, spd: 52, cost: 60, time: 3, from: 'barracks', name: 'Engineer', fix: 8 },
+  boss:  { hp: 120, spd: 22, dmg: 8, cd: 1.5, rng: 100, name: 'Boss' },
+};
+const BT = {
+  hq:       { hp: 400 },
+  fort:     { hp: 400 },
+  refinery: { hp: 90, cost: 150, time: 6, need: null,      name: 'Gold Bank' },
+  barracks: { hp: 80, cost: 100, time: 5, need: null,      name: 'Barracks' },
+  factory:  { hp: 110, cost: 200, time: 8, need: 'refinery', name: 'Factory' },
+  airfield: { hp: 90, cost: 250, time: 9, need: 'factory',  name: 'Airport' },
+  tower:    { hp: 70, cost: 120, time: 4, need: 'barracks', name: 'Tower' },
+};
+// Build/make buttons, in bar order. New buildings/units: add their key here (and to ALL + UT/BT).
+const BUILD_KINDS = ['refinery', 'barracks', 'factory', 'airfield', 'tower'];
+const MAKE_TYPES = ['harv', 'eng', 'robot', 'tank', 'plane'];
+// When a mission shows more than this many buttons, the build buttons fold into one "🔨 Build" tray button.
+const BAR_MAX_INLINE = 12;
+// Keyboard shortcuts -> bar actions
+const KEYS = { '1': 'make:robot', '2': 'make:tank', '3': 'make:plane', '4': 'make:harv', '5': 'make:eng', 'a': 'attack', 'h': 'home',
+  'r': 'build:refinery', 'b': 'build:barracks', 'f': 'build:factory', 'p': 'build:airfield', 't': 'build:tower' };
+const TOWER_GUN = { rng: 190, dmg: 2, cd: 0.8 };
+const HQ_GUN = { rng: 210, dmg: 2.5, cd: 0.9 };
+const BEATS = { tank: 'robot', robot: 'plane', plane: 'tank' };
+const BEATEN_BY = { robot: 'tank', plane: 'robot', tank: 'plane' };
+const VS_BUILD = { robot: 0.6, tank: 1.6, plane: 1, boss: 2 };
+const AGGRO = 170, GUARD_AGGRO = 170, LEASH = 300;
+const QUEUE_MAX = 5, UNIT_CAP = 40;
+const SILLY = ['BONK!', 'POP!', 'Oopsie!', 'Bye-bye!', 'Boing!', 'Splat!', 'Zonk!'];
+
+// ======================= MISSIONS =======================
+// Training missions add ONE idea each and show only the buttons they need.
+// Big Battles are the full game with the enemy brain switched on.
+const ALL = [...BUILD_KINDS.map(k => 'build:' + k), ...MAKE_TYPES.map(t => 'make:' + t), 'attack', 'home', 'flag'];
+// the original Tiny Commander 2 toolset (training missions that predate drones/lasers/navy use this, not ALL)
+const CLASSIC = ['build:refinery', 'build:barracks', 'build:factory', 'build:airfield', 'build:tower',
+  'make:harv', 'make:eng', 'make:robot', 'make:tank', 'make:plane', 'attack', 'home', 'flag'];
+// setup helpers (run when a mission starts)
+const myB = (kind, ci, ri) => addBuilding('me', kind, MAP.pcols[ci], MAP.rows[ri] + 28, true);
+const myDigger = b => spawnUnit('me', 'harv', b.x + 36, b.y);
+const myArmy = (type, n) => { for (let i = 0; i < n; i++) spawnUnit('me', type, MAP.home.x - 40 + (i % 3) * 25, MAP.home.y - 30 + Math.floor(i / 3) * 30); };
+const foeCount = g => g.builds.filter(b => b.team === 'foe' && !b.dead && b.kind !== 'fort').length;
+const MISSIONS = [
+  { id: 'dig', tease: 'Next: make Robots! 🤖', kind: 'train', name: 'Dig for Gold', em: '⛏️', sub: 'Diggers bring gold', color: '#eab308', shadow: '#a16207',
+    allowed: ['build:refinery', 'make:harv'], start: 200, trickle: 0,
+    intro: () => `<p>Build a <b>Gold Bank</b>. It comes with a <b>Digger</b>.<br>Diggers dig gold and bring 💰 home!</p>
+      <div class="row">${img('refinery')}<span class="arr">➜</span>${img('harv')}<span class="arr">➜</span>${img('gold')}<span class="arr">➜</span><span style="font-size:44px">💰</span></div>
+      <p>More Diggers = more gold!</p>`,
+    steps: [
+      { text: 'Build a Gold Bank', btn: 'build:refinery', check: g => hasBuilt('me', 'refinery') },
+      { text: 'Buy one more Digger', btn: 'make:harv', check: g => g.units.filter(u => u.team === 'me' && u.type === 'harv').length >= 2 },
+      { text: 'Collect 300 gold', check: g => g.collected >= 300, prog: g => `💰 ${Math.min(300, g.collected)}/300` },
+    ] },
+  { id: 'robots', tease: 'Next: move your army with the flag ⭐', kind: 'train', name: 'Robot Team', em: '🤖', sub: 'Make robots', color: '#3b82f6', shadow: '#1d4ed8',
+    allowed: ['build:refinery', 'build:barracks', 'make:harv', 'make:robot'], start: 150, trickle: 1, foeHp: 0.7,
+    setup: () => { myDigger(myB('refinery', 1, 1)); },
+    intro: () => `<p>Grumpy Bots are coming to <b>PANNA HQ</b>!</p>
+      <div class="row">${img('barracks')}<span class="arr">➜</span>${img('robot')}${img('robot')}${img('robot')}<span class="arr">vs</span>${img('robotF')}</div>
+      <p>Build <b>Barracks</b>, then make <b>Robots</b>. They protect your base.</p>`,
+    steps: [
+      { text: 'Build Barracks', btn: 'build:barracks', check: g => hasBuilt('me', 'barracks') },
+      { text: 'Make 4 Robots', btn: 'make:robot', check: g => g.made.robot >= 4, prog: g => `🤖 ${Math.min(4, g.made.robot)}/4` },
+      { text: 'Stop the Grumpy Bots!', waves: [['robot', 'robot', 'robot']] },
+    ] },
+  { id: 'flag', tease: 'Next: TANKS! 💪', kind: 'train', name: 'Follow the Flag', em: '⭐', sub: 'Move your army', color: '#22c55e', shadow: '#15803d',
+    allowed: ['build:refinery', 'build:barracks', 'make:harv', 'make:robot', 'flag'], start: 150, trickle: 1, foeHp: 0.8,
+    setup: () => {
+      myDigger(myB('refinery', 1, 1)); myB('barracks', 1, 3); myArmy('robot', 5);
+      for (const [x, y] of [[760, 200], [700, 505], [990, 345]]) { const t = addBuilding('foe', 'barracks', x, y, true); t.hp = t.max = 30; }
+      spawnUnit('foe', 'robot', 960, 300); spawnUnit('foe', 'robot', 960, 390);
+    },
+    intro: () => `<p>Your army follows the <b>flag</b> ⭐</p>
+      <div class="row"><span style="font-size:50px">👆</span><span class="arr">➜</span><span style="font-size:50px">⭐</span><span class="arr">➜</span>${img('robot')}${img('robot')}</div>
+      <p>Tap the grass near a Grumpy Tent. Your robots go there and knock it down!</p>`,
+    steps: [
+      { text: 'Tap the grass to move your flag ⭐', check: g => g.flagMoved },
+      { text: 'Knock down 3 Grumpy Tents', check: g => foeCount(g) === 0, prog: g => `⛺ ${3 - foeCount(g)}/3` },
+    ] },
+  { id: 'tanks', tease: 'Next: JETS! ✈️', kind: 'train', name: 'Tank Power', em: '💪', sub: 'Tanks beat robots', color: '#64748b', shadow: '#334155',
+    allowed: ['build:refinery', 'build:barracks', 'build:factory', 'make:harv', 'make:robot', 'make:tank', 'flag'], start: 300, trickle: 1, foeHp: 0.8,
+    setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myDigger(r); myB('barracks', 1, 3); },
+    intro: () => `<p>A big <b>robot army</b> is coming!</p>
+      <div class="row">${img('factory')}<span class="arr">➜</span>${img('tank')}<b style="font-size:24px">beats</b>${img('robotF')}</div>
+      <p>Build a <b>Factory</b> and make <b>Tanks</b>. Tanks beat robots!</p>`,
+    steps: [
+      { text: 'Build a Factory', btn: 'build:factory', check: g => hasBuilt('me', 'factory') },
+      { text: 'Make 2 Tanks', btn: 'make:tank', check: g => g.made.tank >= 2, prog: g => `🛡️ ${Math.min(2, g.made.tank)}/2` },
+      { text: 'Stop the robot army!', waves: [['robot', 'robot', 'robot', 'robot', 'robot', 'robot']] },
+    ] },
+  { id: 'jets', tease: 'Next: attack the Grumpy Fort! ⚔️', kind: 'train', name: 'Jet Power', em: '✈️', sub: 'Who beats who?', color: '#06b6d4', shadow: '#0e7490',
+    allowed: ['build:refinery', 'build:barracks', 'build:factory', 'build:airfield', 'make:harv', 'make:robot', 'make:tank', 'make:plane', 'flag'],
+    start: 450, trickle: 1, foeHp: 0.8,
+    setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myDigger(r); myB('barracks', 1, 3); myB('factory', 2, 2); },
+    intro: () => `<p>Three different armies are coming. Pick the right helper!</p>
+      <div class="rps"><div>${img('tank')} beats ${img('robotF')}</div><div>${img('robot')} beats ${img('planeF')}</div><div>${img('plane')} beats ${img('tankF')}</div></div>
+      <p>Build an <b>Airport</b> to make <b>Jets</b>. Look for the 👇 button!</p>`,
+    steps: [
+      { text: 'Build an Airport', btn: 'build:airfield', check: g => hasBuilt('me', 'airfield') },
+      { text: 'Make 2 Jets', btn: 'make:plane', check: g => g.made.plane >= 2, prog: g => `✈️ ${Math.min(2, g.made.plane)}/2` },
+      { text: 'Win 3 battles!', waves: [['tank', 'tank', 'tank', 'tank'], ['plane', 'plane', 'plane', 'plane'], ['robot', 'robot', 'robot', 'robot', 'robot']] },
+    ] },
+  { id: 'attack', tease: 'Next: Engineers fix things! 🔧', kind: 'train', name: 'Attack!', em: '⚔️', sub: 'Knock down the fort', color: '#f97316', shadow: '#c2410c',
+    allowed: CLASSIC, start: 500, trickle: 1, foeHp: 0.85, fortHp: 150,
+    setup: () => {
+      const r = myB('refinery', 1, 1); myDigger(r); myDigger(r); myB('barracks', 1, 3); myB('factory', 2, 2); myB('airfield', 2, 4);
+      addBuilding('foe', 'tower', MAP.ecols[3], MAP.rows[2] + 28, true);
+      spawnUnit('foe', 'robot', 860, 345);
+    },
+    intro: () => `<p>Time to visit the <b>Grumpy Fort</b>!</p>
+      <div class="row">${img('tower')}<span class="arr">+</span>${img('robot')}${img('tank')}${img('plane')}<span class="arr">➜</span><span style="font-size:48px">⚔️</span></div>
+      <p>Build a <b>Tower</b> to guard home, make a big army, then press <b>ATTACK!</b> Keep making helpers while they fight!</p>`,
+    steps: [
+      { text: 'Build a Tower', btn: 'build:tower', check: g => hasBuilt('me', 'tower') },
+      { text: 'Make an army of 8', check: g => g.units.filter(u => u.team === 'me' && isCombat(u)).length >= 8, prog: g => `👥 ${Math.min(8, g.units.filter(u => u.team === 'me' && isCombat(u)).length)}/8` },
+      { text: 'Press ATTACK!', btn: 'attack', check: g => g.attackMode },
+      { text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead },
+    ] },
+  { id: 'fix', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Fix It!', em: '🔧', sub: 'Engineers repair', color: '#14b8a6', shadow: '#0f766e',
+    allowed: ['build:refinery', 'build:barracks', 'build:factory', 'build:tower', 'make:harv', 'make:eng', 'make:robot', 'make:tank', 'flag'],
+    start: 250, trickle: 1, foeHp: 0.85,
+    setup: () => {
+      const r = myB('refinery', 1, 1); myDigger(r);
+      const b = myB('barracks', 1, 3); myB('factory', 2, 2); const t = myB('tower', 3, 2);
+      G.hq.hp = G.hq.max * 0.45; b.hp = b.max * 0.4; t.hp = t.max * 0.5; r.hp = r.max * 0.6;
+      myArmy('robot', 4);
+    },
+    intro: () => `<p>The Grumpy Bots broke your base! 😮</p>
+      <div class="row">${img('barracks')}<span class="arr">➜</span>${img('eng')}<span class="arr">➜</span><span style="font-size:44px">🔧🏠</span></div>
+      <p>Make an <b>Engineer</b>. Engineers walk to broken buildings and fix them. Two Engineers fix twice as fast!</p>`,
+    steps: [
+      { text: 'Make an Engineer', btn: 'make:eng', check: g => g.made.eng >= 1 },
+      { text: 'Fix PANNA HQ', check: g => g.hq.hp >= g.hq.max - 0.5, prog: g => `🔧 ${Math.floor(g.hq.hp / g.hq.max * 100)}%` },
+      { text: 'Stop the Grumpy attack!', waves: [['robot', 'robot', 'tank', 'robot', 'plane']] },
+    ] },
+  { id: 'goldbase', kind: 'battle', name: 'Gold Base', em: '🏰', sub: 'First real battle', color: '#3b82f6', shadow: '#1d4ed8',
+    allowed: ALL, start: 350, trickle: 2,
+    intro: () => `<p>Your first <b>real battle</b> — on a <b>big map</b>! Drag the grass or use the mini map to look around. The Grumpy Bots build a base and dig gold too.</p>${chainHtml()}${rpsHtml()}
+      <p>Build Diggers, make an army, and knock down the Grumpy Fort!</p>`,
+    ai: { start: 100, income: 0.7, first: 110, threshold: 3, inc: 1, smart: 0, boss: false, hpMul: 0.85, extraTowers: 0, extraHarv: 0 } },
+  { id: 'goldrush', kind: 'battle', name: 'Gold Rush', em: '💰', sub: 'The bots get smarter', color: '#f97316', shadow: '#c2410c',
+    allowed: ALL, start: 350, trickle: 1,
+    intro: () => `<p>The Grumpy Bots now pick helpers that beat <b>your</b> army — mix it up!</p>${chainHtml()}
+      <p>Grab the middle gold 💰 before they do. Watch out for a <b>Boss</b> ${img('boss')}</p>`,
+    ai: { start: 150, income: 0.9, first: 90, threshold: 4, inc: 2, smart: 0.5, boss: true, hpMul: 1, extraTowers: 1, extraHarv: 0 } },
+  { id: 'boss', kind: 'battle', name: 'Boss Battle', em: '👾', sub: 'Big boss, big army', color: '#ef4444', shadow: '#b91c1c',
+    allowed: ALL, start: 500, trickle: 2,
+    intro: () => `<p>Lots of towers, fast diggers, big attacks — and the <b>Boss Bot</b> ${img('boss')}</p>${rpsHtml()}
+      <p>Tip: build a 2nd Gold Bank and more Diggers early!</p>`,
+    ai: { start: 150, income: 0.92, first: 110, threshold: 5, inc: 2, smart: 0.9, boss: true, hpMul: 1, extraTowers: 2, extraHarv: 0 } },
+];
+for (const M of MISSIONS) if (M.kind === 'battle') { M.steps = [{ text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead }]; M.map = M.map || 'big'; M.fortHp = M.fortHp || 300; }
+// n = 1-based position in the list (used for menus, "next", unlocks). Saves are keyed by the stable id.
+MISSIONS.forEach((M, i) => { M.n = i + 1; });
+const TRAIN_N = MISSIONS.filter(M => M.kind === 'train').length;
+// Enemy build order: [kind, colIdx, rowIdx, earliest time, needs extraTowers >=]
+const AI_ORDER = [
+  ['tower', 3, 2, 30], ['factory', 1, 0, 45], ['refinery', 1, 4, 80], ['airfield', 0, 1, 120],
+  ['tower', 3, 0, 150, 1], ['tower', 3, 4, 180, 2], ['barracks', 0, 3, 200, 2],
+];
+
+// ======================= SAVE =======================
+const SAVE = { stars: {}, all: false, mute: false, voice: true, v: 4 };
+try { Object.assign(SAVE, JSON.parse(localStorage.getItem('tinyCommander2b') || '{}')); } catch (e) {}
+// v3 and older kept stars as an array in the original 10-mission order -> convert to { missionId: stars }
+if (Array.isArray(SAVE.stars)) {
+  const arr = SAVE.stars.slice();
+  if (SAVE.v !== 3 && arr.length === 9) arr.splice(6, 0, 0);
+  const OLD = ['dig', 'robots', 'flag', 'tanks', 'jets', 'attack', 'fix', 'goldbase', 'goldrush', 'boss'];
+  SAVE.stars = {}; OLD.forEach((id, i) => { if (arr[i]) SAVE.stars[id] = arr[i]; });
+}
+SAVE.v = 4;
+if (SAVE.voice === undefined) SAVE.voice = true;
+const starsOf = M => SAVE.stars[M.id] || 0;
+function save() { try { localStorage.setItem('tinyCommander2b', JSON.stringify(SAVE)); } catch (e) {} }
+
+// ======================= HELPERS =======================
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const rint = n => Math.floor(Math.random() * n);
+const pick = a => a[rint(a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const FONT = n => `700 ${n}px Fredoka, sans-serif`;
+function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); }
+function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); }
+function eye(c, x, y, r, lx = 0.3, ly = 0) {
+  c.fillStyle = '#fff'; circ(c, x, y, r); c.fill();
+  c.fillStyle = '#111'; circ(c, x + lx * r * 0.45, y + ly * r * 0.45, r * 0.56); c.fill();
+  c.fillStyle = '#fff'; circ(c, x + lx * r * 0.45 + r * 0.18, y + ly * r * 0.45 - r * 0.2, r * 0.18); c.fill();
+}
+function brow(c, x, y, w, a) {
+  c.strokeStyle = '#111'; c.lineWidth = 2.5; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - w, y - 3 * a); c.lineTo(x + w, y + 3 * a); c.stroke();
+}
+function starShape(c, x, y, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  c.closePath(); c.fill();
+}
+function hpBar(c, x, y, w, r, h = 12, col) {
+  c.fillStyle = 'rgba(15,23,42,.55)'; rr(c, x - w / 2 - 2, y - 2, w + 4, h + 4, (h + 4) / 2); c.fill();
+  c.fillStyle = col || (r > 0.5 ? '#22c55e' : r > 0.25 ? '#facc15' : '#ef4444');
+  if (r > 0) { rr(c, x - w / 2, y, Math.max(h, w * r), h, h / 2); c.fill(); }
+}
+
+// ======================= SOUND =======================
+let AC = null, lastPew = 0;
+function ac() {
+  if (SAVE.mute) return null;
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); }
+  catch (e) { return null; }
+  return AC;
+}
+function tone(f, d, type, v, slide, delay = 0) {
+  const a = ac(); if (!a) return;
+  const t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f * slide), t0 + d);
+  g.gain.setValueAtTime(v || 0.12, t0); g.gain.exponentialRampToValueAtTime(0.0008, t0 + d);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d + 0.02);
+}
+const SFX = {
+  tap: () => tone(660, 0.08, 'triangle', 0.12),
+  queue: () => { tone(520, 0.08, 'triangle', 0.1); tone(780, 0.08, 'triangle', 0.08, 1, 0.06); },
+  place: () => { tone(300, 0.08, 'square', 0.07); tone(520, 0.12, 'triangle', 0.1, 1, 0.06); },
+  built: () => [392, 523, 659].forEach((f, i) => tone(f, 0.14, 'triangle', 0.11, 1, i * 0.08)),
+  ready: () => tone(880, 0.1, 'triangle', 0.08, 1.2),
+  pew: () => { const n = performance.now(); if (n - lastPew < 90) return; lastPew = n; tone(900, 0.07, 'square', 0.02, 0.4); },
+  pop: () => tone(500, 0.14, 'sine', 0.11, 0.3),
+  nope: () => tone(160, 0.18, 'square', 0.07, 0.8),
+  coin: () => { tone(988, 0.07, 'square', 0.04); tone(1319, 0.12, 'square', 0.04, 1, 0.07); },
+  alarm: () => { for (let i = 0; i < 3; i++) { tone(760, 0.14, 'square', 0.06, 1, i * 0.32); tone(560, 0.14, 'square', 0.06, 1, i * 0.32 + 0.16); } },
+  attack: () => [392, 392, 523].forEach((f, i) => tone(f, 0.16, 'sawtooth', 0.06, 1, i * 0.12)),
+  win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.13, 1, i * 0.12)),
+  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.28, 'triangle', 0.12, 1, i * 0.18)),
+  boom: () => { tone(110, 0.5, 'sawtooth', 0.11, 0.3); tone(70, 0.6, 'square', 0.07, 0.5); },
+  goal: () => [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.12, 'triangle', 0.1, 1, i * 0.07)),
+};
+function snd(k) { try { SFX[k] && SFX[k](); } catch (e) {} }
+// Soldier voice: the computer's built-in speech voice (works offline on most devices)
+let VOICE = null, lastSay = 0;
+function pickVoice() {
+  try {
+    const vs = window.speechSynthesis.getVoices();
+    VOICE = vs.find(v => /^en[-_]US/i.test(v.lang) && /(male|david|alex|daniel|fred|aaron|guy)/i.test(v.name))
+      || vs.find(v => /^en[-_](US|GB)/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+  } catch (e) { VOICE = null; }
+}
+try { if (window.speechSynthesis) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; } } catch (e) { /* no voice */ }
+function say(text, o = {}) {
+  if (SAVE.mute || !SAVE.voice) return;
+  try {
+    const ss = window.speechSynthesis; if (!ss) return;
+    const now = performance.now();
+    if (!o.force && (now - lastSay < 1300 || ss.speaking)) return;
+    lastSay = now;
+    if (o.force) ss.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[^\p{L}\p{N}\s!?.,']/gu, '').trim());
+    if (!VOICE) pickVoice();
+    if (VOICE) u.voice = VOICE;
+    u.pitch = o.pitch || 0.9; u.rate = o.rate || 1.08; u.volume = 1;
+    tone(1400, 0.05, 'square', 0.03);
+    ss.speak(u);
+  } catch (e) { /* ignore */ }
+}
+const READY_LINES = {
+  robot: [['Sir, yes sir!', 1.3], ['Sir, yes sir!', 1.3], ['Reporting for duty!', 1.3], ['Yes sir!', 1.3]],
+  tank: [['Sir, yes sir!', 0.6], ['Tank ready, sir!', 0.6], ['Sir, yes sir!', 0.6]],
+  plane: [['Sir, yes sir!', 1.0], ['Ready to fly, sir!', 1.0]],
+  harv: [['Digger ready!', 1.1]],
+  eng: [['Engineer reporting! I fix things!', 1.15]],
+};
+function sayReady(type) { const l = READY_LINES[type]; if (!l) return; const [txt, pitch] = pick(l); say(txt, { pitch }); }
+
+// ======================= SPRITES =======================
+function teamCols(team, flash) {
+  if (flash) return { col: '#fff', dark: '#fff', light: '#fff' };
+  return team === 'me' ? { col: '#3b82f6', dark: '#1e3a8a', light: '#dbeafe' } : { col: '#ef4444', dark: '#7f1d1d', light: '#fee2e2' };
+}
+function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow) {
+  const me = team === 'me', boss = type === 'boss';
+  let { col, dark, light } = teamCols(team, false);
+  if (boss) { col = '#9333ea'; dark = '#4c1d95'; light = '#e9d5ff'; }
+  if (flash > 0) { col = '#fff'; light = '#fff'; }
+  const dir = face || (me ? 1 : -1); s = s || 1;
+  c.save(); c.translate(x, y);
+  if (!noShadow) { c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 12 * s, (boss ? 44 : 22) * s, 6 * s); c.fill(); }
+  c.scale(dir * s, s);
+  if (type === 'tank') {
+    c.fillStyle = '#374151'; rr(c, -28, 0, 56, 14, 7); c.fill();
+    c.fillStyle = '#9ca3af'; for (let i = 0; i < 4; i++) { circ(c, -18 + i * 12, 7, 4); c.fill(); }
+    c.fillStyle = col; rr(c, -24, -14, 48, 18, 7); c.fill();
+    c.fillStyle = dark; rr(c, 4, -25, 26, 7, 3); c.fill();
+    c.fillStyle = col; circ(c, -2, -20, 13); c.fill();
+    eye(c, -7, -22, 4.5, 0.6); eye(c, 3, -22, 4.5, 0.6);
+    if (!me) { brow(c, -7, -28, 4, 1); brow(c, 3, -28, 4, -1); }
+  } else if (type === 'robot' || boss) {
+    if (boss) c.scale(1.9, 1.9);
+    const bob = Math.sin(t * 10) * 2.5;
+    c.fillStyle = dark; rr(c, -10, -6 + bob * 0.5, 7, 16, 3); c.fill(); rr(c, 3, -6 - bob * 0.5, 7, 16, 3); c.fill();
+    c.fillStyle = col; rr(c, -14, -28, 28, 24, 7); c.fill();
+    c.fillStyle = dark; rr(c, 8, -22, 18, 6, 3); c.fill();
+    c.fillStyle = light; rr(c, -12, -48, 24, 21, 7); c.fill();
+    c.strokeStyle = dark; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -48); c.lineTo(0, -56); c.stroke();
+    c.fillStyle = '#facc15'; circ(c, 0, -57, 3.5); c.fill();
+    eye(c, -5, -38, 4.5, 0.6); eye(c, 5, -38, 4.5, 0.6);
+    if (!me) { brow(c, -5, -44, 4, 1); brow(c, 5, -44, 4, -1); }
+    if (boss) {
+      c.fillStyle = '#facc15'; c.beginPath();
+      c.moveTo(-12, -49); c.lineTo(-12, -60); c.lineTo(-6, -54); c.lineTo(0, -62); c.lineTo(6, -54); c.lineTo(12, -60); c.lineTo(12, -49);
+      c.closePath(); c.fill();
+    }
+  } else if (type === 'eng') {
+    const bob = Math.sin(t * 10) * 2;
+    c.fillStyle = dark; rr(c, -8, -6 + bob * 0.5, 6, 14, 3); c.fill(); rr(c, 2, -6 - bob * 0.5, 6, 14, 3); c.fill();
+    c.fillStyle = col; rr(c, -11, -26, 22, 22, 6); c.fill();
+    c.fillStyle = flash > 0 ? '#fff' : '#f97316'; c.fillRect(-11, -18, 22, 4);
+    c.fillStyle = flash > 0 ? '#fff' : '#fde68a'; circ(c, 0, -34, 10); c.fill();
+    c.fillStyle = flash > 0 ? '#fff' : '#facc15'; c.beginPath(); c.arc(0, -38, 11, Math.PI, 0); c.fill(); c.fillRect(-14, -39, 28, 4);
+    eye(c, -4, -33, 3.5, 0.6); eye(c, 4, -33, 3.5, 0.6);
+    c.save(); c.translate(12, -16); c.rotate(Math.sin(t * 8) * 0.5);
+    c.fillStyle = '#94a3b8'; rr(c, -2, -14, 4, 16, 2); c.fill(); circ(c, 0, -15, 5); c.fill();
+    c.fillStyle = col; circ(c, 0, -16, 2.2); c.fill(); c.restore();
+  } else if (type === 'plane') {
+    c.translate(0, -36 + Math.sin(t * 4) * 3);
+    c.fillStyle = col; c.beginPath(); c.moveTo(-24, -2); c.lineTo(-32, -18); c.lineTo(-20, -18); c.lineTo(-10, -4); c.closePath(); c.fill();
+    ell(c, 0, 0, 28, 11); c.fill();
+    c.fillStyle = dark; ell(c, -2, 3, 13, 4.5); c.fill();
+    c.fillStyle = light; ell(c, 29, 0, 3, 12 * Math.abs(Math.sin(t * 25)) + 2); c.fill();
+    eye(c, 13, -3, 5.5, 0.6);
+    if (!me) brow(c, 13, -10, 5, 1);
+  }
+  c.restore();
+}
+function drawTruck(c, x, y, s, dir, carry, team, flash) {
+  const me = team === 'me';
+  c.save(); c.translate(x, y); c.scale(dir * s, s);
+  c.fillStyle = 'rgba(0,0,0,.15)'; ell(c, 0, 5, 24, 4); c.fill();
+  c.fillStyle = flash > 0 ? '#fff' : (me ? '#facc15' : '#a8a29e'); rr(c, -20, -16, 26, 14, 4); c.fill();
+  if (carry > 0) {
+    c.fillStyle = '#f59e0b'; c.beginPath();
+    c.moveTo(-18, -16); c.lineTo(-12, -26); c.lineTo(-6, -19); c.lineTo(0, -28); c.lineTo(5, -16); c.closePath(); c.fill();
+    c.fillStyle = '#fde68a'; circ(c, -8, -21, 2.5); c.fill();
+  }
+  c.fillStyle = flash > 0 ? '#fff' : (me ? '#3b82f6' : '#ef4444'); rr(c, 6, -22, 14, 20, 4); c.fill();
+  c.fillStyle = '#bae6fd'; rr(c, 10, -19, 8, 7, 2); c.fill();
+  c.fillStyle = '#1f2937'; circ(c, -12, 0, 5); c.fill(); circ(c, 12, 0, 5); c.fill();
+  c.restore();
+}
+function drawTowerSprite(c, x, y, s, flash, ang, team) {
+  const top = flash > 0 ? '#fff' : (team === 'me' ? '#3b82f6' : '#ef4444');
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 8, 26, 7); c.fill();
+  c.fillStyle = flash > 0 ? '#fff' : '#94a3b8'; rr(c, -22, -8, 44, 16, 7); c.fill();
+  c.fillStyle = flash > 0 ? '#fff' : '#e2e8f0'; rr(c, -15, -52, 30, 48, 7); c.fill();
+  c.fillStyle = top; rr(c, -21, -64, 42, 16, 6); c.fill();
+  c.save(); c.translate(0, -66); c.rotate(ang || 0);
+  c.fillStyle = '#1e293b'; rr(c, 0, -5, 22, 10, 4); c.fill(); c.restore();
+  c.fillStyle = '#1e293b'; circ(c, 0, -66, 9); c.fill();
+  eye(c, -6, -32, 5, team === 'me' ? 0.5 : -0.5); eye(c, 6, -32, 5, team === 'me' ? 0.5 : -0.5);
+  if (team !== 'me') { brow(c, -6, -39, 4, 1); brow(c, 6, -39, 4, -1); }
+  c.restore();
+}
+function drawBuildingSprite(c, kind, team, x, y, s, flash, t) {
+  const { col, dark, light } = teamCols(team, flash > 0);
+  const dir = team === 'me' ? 1 : -1, lx = team === 'me' ? 0.5 : 0.5;
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 4, 38 * s, 9 * s); c.fill();
+  c.scale(dir * s, s);
+  if (kind === 'refinery') {
+    c.fillStyle = col; rr(c, -32, -38, 44, 40, 8); c.fill();
+    c.fillStyle = light; rr(c, 12, -56, 22, 58, 11); c.fill(); c.strokeStyle = dark; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#f59e0b'; c.beginPath(); c.moveTo(15, -52); c.lineTo(23, -64); c.lineTo(31, -52); c.fill();
+    c.fillStyle = dark; rr(c, -8, -18, 18, 20, 4); c.fill();
+    eye(c, -24, -26, 6, lx); eye(c, -10, -26, 6, lx);
+    c.fillStyle = '#facc15'; c.font = FONT(14); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 23, -30);
+  } else if (kind === 'barracks') {
+    c.fillStyle = dark; c.beginPath(); c.moveTo(-38, -34); c.lineTo(0, -60); c.lineTo(38, -34); c.closePath(); c.fill();
+    c.fillStyle = col; rr(c, -33, -36, 66, 38, 8); c.fill();
+    c.fillStyle = dark; rr(c, -9, -20, 18, 22, 6); c.fill();
+    eye(c, -19, -22, 6.5, lx); eye(c, 19, -22, 6.5, lx);
+    c.strokeStyle = '#475569'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -60); c.lineTo(0, -76); c.stroke();
+    c.fillStyle = flash > 0 ? '#fff' : '#facc15'; c.beginPath(); c.moveTo(0, -76); c.lineTo(16, -71 + Math.sin(t * 6) * 2); c.lineTo(0, -66); c.fill();
+  } else if (kind === 'factory') {
+    c.fillStyle = dark; rr(c, 22, -70, 9, 20, 3); c.fill();
+    c.fillStyle = 'rgba(203,213,225,.8)';
+    for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3) % 1; circ(c, 26 + k * 10, -74 - k * 26, 4 + k * 6); c.fill(); }
+    c.fillStyle = col; rr(c, -40, -46, 80, 48, 8); c.fill();
+    c.fillStyle = dark;
+    for (let i = 0; i < 4; i++) { const sx = -40 + i * 20; c.beginPath(); c.moveTo(sx, -46); c.lineTo(sx + 20, -58); c.lineTo(sx + 20, -46); c.fill(); }
+    c.fillStyle = '#e2e8f0'; rr(c, -20, -30, 40, 32, 5); c.fill();
+    c.strokeStyle = '#94a3b8'; c.lineWidth = 2;
+    for (const yy of [-22, -14, -6]) { c.beginPath(); c.moveTo(-18, yy); c.lineTo(18, yy); c.stroke(); }
+    eye(c, -30, -34, 5.5, lx); eye(c, 30, -34, 5.5, lx);
+  } else if (kind === 'airfield') {
+    c.fillStyle = '#64748b'; rr(c, -42, -16, 84, 20, 8); c.fill();
+    c.fillStyle = '#fff'; c.font = FONT(16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', -16, -5);
+    c.fillStyle = '#fef08a'; for (let i = 0; i < 3; i++) { rr(c, -38 + i * 10, -4, 6, 3, 1); c.fill(); }
+    c.fillStyle = col; rr(c, 12, -58, 20, 44, 6); c.fill();
+    c.fillStyle = light; rr(c, 7, -70, 30, 14, 6); c.fill();
+    c.strokeStyle = dark; c.lineWidth = 2; c.stroke();
+    eye(c, 17, -40, 4.5, lx); eye(c, 27, -40, 4.5, lx);
+    c.save(); c.translate(22, -72); c.rotate(t * 3); c.strokeStyle = '#475569'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke(); c.restore();
+  }
+  c.restore();
+}
+function drawCommand(c, b, t) {
+  const isHQ = b.kind === 'hq', s = 0.72, fl = b.flash > 0, r = b.hp / b.max;
+  let lx = isHQ ? 0.5 : -0.7, ly = 0.1;
+  if (G) {
+    let best = null, bd = 1e9;
+    for (const u of G.units) if (u.team !== b.team) { const d = Math.hypot(u.x - b.x, u.y - b.y); if (d < bd) { bd = d; best = u; } }
+    if (best && bd < 500) { lx = clamp((best.x - b.x) / 250, -1, 1); ly = clamp((best.y - b.y + 40) / 200, -1, 1); }
+  }
+  c.save(); c.translate(b.x, b.y); c.scale(s, s);
+  const x = 0, y = 0;
+  if (b.dead) c.globalAlpha = 0.4;
+  c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, x, y + 118, 85, 14); c.fill();
+  if (isHQ) {
+    c.strokeStyle = '#64748b'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y - 150); c.lineTo(x, y - 210); c.stroke();
+    c.fillStyle = '#facc15'; c.beginPath(); c.moveTo(x + 2, y - 210);
+    for (let i = 0; i <= 6; i++) c.lineTo(x + 2 + i * 8, y - 210 + Math.sin(t * 5 + i * 0.8) * 3);
+    for (let i = 6; i >= 0; i--) c.lineTo(x + 2 + i * 8, y - 186 + Math.sin(t * 5 + i * 0.8) * 3);
+    c.closePath(); c.fill();
+    c.fillStyle = '#1d4ed8'; c.font = FONT(18); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('P', x + 26, y - 197 + Math.sin(t * 5 + 2.4) * 3);
+    c.fillStyle = fl ? '#fff' : '#2563eb'; c.beginPath(); c.arc(x, y - 100, 58, Math.PI, 0); c.fill();
+    c.save(); c.translate(x + 40, y - 128); c.rotate(b.ang || 0);
+    c.fillStyle = '#1e293b'; rr(c, 0, -6, 32, 12, 5); c.fill(); c.restore();
+    c.fillStyle = '#334155'; circ(c, x + 40, y - 128, 11); c.fill();
+    c.fillStyle = fl ? '#fff' : '#60a5fa'; rr(c, x - 66, y - 104, 132, 220, 22); c.fill();
+    c.strokeStyle = '#1d4ed8'; c.lineWidth = 5; c.stroke();
+    eye(c, x - 26, y - 60, 18, lx, ly); eye(c, x + 26, y - 60, 18, lx, ly);
+    c.strokeStyle = '#1e3a8a'; c.lineWidth = 4; c.lineCap = 'round';
+    if (r < 0.4) {
+      c.beginPath(); c.moveTo(x - 38, y - 86); c.lineTo(x - 16, y - 90); c.stroke();
+      c.beginPath(); c.moveTo(x + 38, y - 86); c.lineTo(x + 16, y - 90); c.stroke();
+      c.beginPath(); c.arc(x, y - 16, 13, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+    } else { c.beginPath(); c.arc(x, y - 34, 15, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
+    c.fillStyle = '#fff'; rr(c, x - 58, y + 6, 116, 30, 15); c.fill();
+    c.fillStyle = '#1d4ed8'; c.font = FONT(19); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PANNA HQ', x, y + 22);
+    c.fillStyle = '#1e3a8a'; rr(c, x - 20, y + 54, 40, 62, 14); c.fill();
+  } else {
+    c.strokeStyle = '#475569'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y - 120); c.lineTo(x, y - 175); c.stroke();
+    c.fillStyle = '#1e293b'; c.beginPath(); c.moveTo(x - 2, y - 175);
+    for (let i = 0; i <= 6; i++) c.lineTo(x - 2 - i * 8, y - 175 + Math.sin(t * 5 + i * 0.8) * 3);
+    for (let i = 6; i >= 0; i--) c.lineTo(x - 2 - i * 8, y - 151 + Math.sin(t * 5 + i * 0.8) * 3);
+    c.closePath(); c.fill();
+    c.fillStyle = fl ? '#fff' : '#7f1d1d';
+    for (let i = 0; i < 5; i++) { const sx = x - 56 + i * 28; c.beginPath(); c.moveTo(sx - 12, y - 100); c.lineTo(sx, y - 128); c.lineTo(sx + 12, y - 100); c.fill(); }
+    c.save(); c.translate(x - 40, y - 128); c.rotate(b.ang || Math.PI);
+    c.fillStyle = '#1e293b'; rr(c, 0, -6, 30, 12, 5); c.fill(); c.restore();
+    c.fillStyle = '#450a0a'; circ(c, x - 40, y - 128, 11); c.fill();
+    c.fillStyle = fl ? '#fff' : '#dc2626'; rr(c, x - 64, y - 104, 128, 218, 20); c.fill();
+    c.strokeStyle = '#7f1d1d'; c.lineWidth = 5; c.stroke();
+    eye(c, x - 24, y - 56, 16, lx, ly); eye(c, x + 24, y - 56, 16, lx, ly);
+    c.strokeStyle = '#111'; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x - 42, y - 82); c.lineTo(x - 10, y - 72); c.stroke();
+    c.beginPath(); c.moveTo(x + 42, y - 82); c.lineTo(x + 10, y - 72); c.stroke();
+    c.strokeStyle = '#450a0a'; c.lineWidth = 4; c.beginPath(); c.arc(x, y - 6, 16, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+    if (r < 0.6) { c.lineWidth = 3; c.beginPath(); c.moveTo(x + 40, y - 100); c.lineTo(x + 30, y - 80); c.lineTo(x + 44, y - 60); c.stroke(); }
+    if (r < 0.3) { c.beginPath(); c.moveTo(x - 50, y + 40); c.lineTo(x - 30, y + 60); c.lineTo(x - 44, y + 90); c.stroke(); }
+    c.fillStyle = '#fee2e2'; rr(c, x - 58, y + 12, 116, 28, 14); c.fill();
+    c.fillStyle = '#b91c1c'; c.font = FONT(16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GRUMPY FORT', x, y + 27);
+    c.fillStyle = '#450a0a'; rr(c, x - 20, y + 56, 40, 58, 14); c.fill();
+  }
+  c.restore();
+  hpBar(c, b.x, b.y - 172, 90, r, 10);
+}
+function drawMine(c, m, t) {
+  const k = m.gold / m.max, big = m.max > 1500 ? 1.3 : 1;
+  c.save(); c.translate(m.x, m.y);
+  c.fillStyle = '#a8a29e'; ell(c, 0, 10, 40 * big, 14 * big); c.fill();
+  c.fillStyle = '#78716c'; ell(c, 0, 8, 34 * big, 10 * big); c.fill();
+  const nug = [[-18, 2, 11], [0, -8, 15], [18, 2, 11], [-8, 6, 9], [10, 7, 8], [-2, -18, 9]];
+  const n = Math.ceil(nug.length * k);
+  for (let i = 0; i < n; i++) {
+    const [dx, dy, s] = nug[i];
+    c.fillStyle = i % 2 ? '#fbbf24' : '#facc15'; c.beginPath();
+    c.moveTo(dx * big, (dy - s) * big); c.lineTo((dx + s * 0.75) * big, dy * big); c.lineTo(dx * big, (dy + s * 0.55) * big); c.lineTo((dx - s * 0.75) * big, dy * big); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; circ(c, (dx - s * 0.2) * big, (dy - s * 0.35) * big, 2); c.fill();
+  }
+  if (k > 0) { c.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 5 + m.x) * 0.5})`; starShape(c, 10 * big, -22 * big, 5); }
+  c.restore();
+  if (k < 1) hpBar(c, m.x, m.y + 30 * big, 50, k, 5, '#facc15');
+}
+
+// ======================= ICONS =======================
+const ICON = {};
+function makeIcon(fn) {
+  const c = document.createElement('canvas'); c.width = 200; c.height = 168;
+  const x = c.getContext('2d'); x.scale(2, 2); fn(x); return c.toDataURL();
+}
+function buildIcons() {
+  for (const team of ['me', 'foe']) {
+    const s = team === 'me' ? '' : 'F';
+    ICON['tank' + s] = makeIcon(c => drawUnit(c, 'tank', team, 50, 58, 0, 0, 1.3, 0, true));
+    ICON['robot' + s] = makeIcon(c => drawUnit(c, 'robot', team, 50, 72, 0, 0, 1.15, 0, true));
+    ICON['plane' + s] = makeIcon(c => drawUnit(c, 'plane', team, 48, 88, 0, 0, 1.2, 0, true));
+  }
+  ICON.boss = makeIcon(c => drawUnit(c, 'boss', 'foe', 50, 78, 0, 0, 0.6, 0, true));
+  ICON.eng = makeIcon(c => drawUnit(c, 'eng', 'me', 50, 74, 0, 0, 1.45, 0, true));
+  ICON.harv = makeIcon(c => drawTruck(c, 50, 56, 1.6, 1, 50, 'me', 0));
+  ICON.tower = makeIcon(c => drawTowerSprite(c, 50, 76, 0.9, 0, 0, 'me'));
+  for (const k of ['refinery', 'barracks', 'factory', 'airfield']) ICON[k] = makeIcon(c => drawBuildingSprite(c, k, 'me', 50, 72, 0.95, 0, 0));
+  ICON.gold = makeIcon(c => drawMine(c, { x: 50, y: 50, gold: 1, max: 1 }, 0));
+}
+
+// ======================= LAYOUT =======================
+let SCALE = 1, K = 1, BG = null;
+function resize() {
+  SCALE = Math.min(innerWidth / W, innerHeight / H);
+  $('#stage').style.transform = `translate(-50%,-50%) scale(${SCALE})`;
+  K = SCALE * (window.devicePixelRatio || 1);
+  cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+  renderBG();
+}
+let BGK = 1;
+function renderBG() {
+  BGK = MAP.name === 'big' ? Math.min(K, 1.25) : K;
+  const WW = MAP.WW, WH = MAP.WH + 130;
+  BG = document.createElement('canvas'); BG.width = Math.round(WW * BGK); BG.height = Math.round(WH * BGK);
+  const c = BG.getContext('2d'); c.setTransform(BGK, 0, 0, BGK, 0, 0);
+  let g = c.createLinearGradient(0, 0, 0, 120); g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#e0f2fe');
+  c.fillStyle = g; c.fillRect(0, 0, WW, 125);
+  c.fillStyle = '#6ee7b7'; c.beginPath(); c.moveTo(0, 125);
+  for (let x = 0; x <= WW; x += 20) c.lineTo(x, 92 + Math.sin(x / 140) * 12 + Math.sin(x / 47) * 4);
+  c.lineTo(WW, 125); c.fill();
+  g = c.createLinearGradient(0, 110, 0, WH); g.addColorStop(0, '#86efac'); g.addColorStop(1, '#4ade80');
+  c.fillStyle = g; c.fillRect(0, 110, WW, WH - 110);
+  c.fillStyle = 'rgba(59,130,246,.10)'; rr(c, ...MAP.myZone, 30); c.fill();
+  c.fillStyle = 'rgba(239,68,68,.10)'; rr(c, ...MAP.foeZone, 30); c.fill();
+  c.fillStyle = 'rgba(234,179,8,.13)'; rr(c, ...MAP.valley, 40); c.fill();
+  let seed = 23; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const n = Math.round(70 * (WW * MAP.WH) / (1200 * 700));
+  for (let i = 0; i < n; i++) {
+    const x = 20 + rnd() * (WW - 40), y = 125 + rnd() * (MAP.field.y1 - 125);
+    if (rnd() < 0.5) continue;
+    const kind = rnd();
+    if (kind < 0.75) {
+      c.fillStyle = pick(['#f472b6', '#fde047', '#ffffff', '#c084fc', '#fb923c']);
+      for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; circ(c, x + Math.cos(a) * 4, y + Math.sin(a) * 4, 3); c.fill(); }
+      c.fillStyle = '#facc15'; circ(c, x, y, 2.4); c.fill();
+    } else {
+      c.fillStyle = '#22c55e'; circ(c, x - 7, y, 8); c.fill(); circ(c, x + 7, y, 8); c.fill(); circ(c, x, y - 6, 9); c.fill();
+    }
+  }
+}
+// ----- camera (only moves on the big map) -----
+const CAM = { x: 0, y: 0 };
+function clampCam() {
+  CAM.x = clamp(CAM.x, 0, Math.max(0, MAP.WW - W));
+  CAM.y = clamp(CAM.y, 0, Math.max(0, MAP.WH - H + 112));
+}
+function lookAtPt(x, y) { CAM.x = x - W / 2; CAM.y = y - (68 + (H - 112)) / 2; clampCam(); }
+function inView(x, y, m = 0) { return x > CAM.x - m && x < CAM.x + W + m && y > CAM.y + 68 - m && y < CAM.y + H - 112 + m; }
+const MM = { x: 12, y: H - 112 - 12 - 100, w: 218, h: 100 };
+
+// ======================= GAME STATE =======================
+let G = null;
+// The team THIS screen controls. 'me' normally; a 2-player guest controls 'foe'. UI code reads SIDE(ME) / COLS(ME).
+let ME = 'me';
+function newGame(n, skipIntro) {
+  const M = MISSIONS[n - 1];
+  setMap(M.map || 'small'); renderBG();
+  G = {
+    n, M, AI: M.ai || { hpMul: M.foeHp || 0.8 }, t: 0, anim: 0, speed: 1, paused: true, mode: 'run', ended: false,
+    money: M.start, units: [], builds: [], bullets: [], fx: [], texts: [],
+    mines: MAP.mines.map(m => ({ ...m, gold: m.max })),
+    flag: { ...MAP.home }, attackMode: false, tool: null,
+    ai: { money: M.ai ? M.ai.start : 0, idx: 0, threshold: M.ai ? M.ai.threshold : 99, waves: 0, tick: 0, bossDone: false,
+      flag: { ...MAP.guard }, attackMode: false, tool: null, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, collected: 0 },
+    vs: false, // true in a 2-player game: the 'foe' team is a human, not the enemy brain
+    slot: 0, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, goal: 0, alertT: 0, lastAlert: -99, shake: 0, hint: null,
+    collected: 0, flagMoved: false, pings: [], waveIdx: -1, waveT: 0, nextWave: null,
+  };
+  G.hq = addBuilding('me', 'hq', MAP.hq.x, MAP.hq.y, true);
+  G.fort = null;
+  if (M.ai || M.fortHp) {
+    G.fort = addBuilding('foe', 'fort', MAP.fort.x, MAP.fort.y, true);
+    if (M.fortHp) G.fort.hp = G.fort.max = M.fortHp;
+  }
+  if (M.ai) {
+    const r1 = addBuilding('foe', 'refinery', MAP.ecols[2], MAP.rows[1 + MAP.aiRowOff] + 28, true);
+    addBuilding('foe', 'barracks', MAP.ecols[2], MAP.rows[3 + MAP.aiRowOff] + 28, true);
+    spawnUnit('foe', 'harv', r1.x - 30, r1.y);
+  }
+  if (M.setup) M.setup();
+  CAM.x = 0; CAM.y = 0; if (MAP.name === 'big') lookAtPt(MAP.hq.x + 420, MAP.hq.y);
+  G.pings = [];
+  $('#hud').style.display = 'flex'; $('#bar').style.display = 'flex';
+  $('#enemy').style.display = M.id === 'dig' ? 'none' : 'flex';
+  $('#spdBtn').classList.remove('on');
+  buildBar(); refreshHud();
+  if (skipIntro) hideOverlay(); else showIntro(n);
+}
+function addBuilding(team, kind, x, y, done) {
+  const big = kind === 'hq' || kind === 'fort';
+  const b = { ent: 'b', team, kind, x, y, hp: BT[kind].hp, max: BT[kind].hp, built: done ? 1 : 0, flash: 0, cd: 0, ang: team === 'me' ? 0 : Math.PI,
+    queue: [], prog: 0, r: big ? 52 : kind === 'tower' ? 24 : 34, cx: x, cy: big ? y - 10 : y - (kind === 'tower' ? 30 : 24) };
+  if (!done && team === 'foe') b.hp = b.max; // enemy builds at full health
+  G.builds.push(b);
+  return b;
+}
+function spawnUnit(team, type, x, y) {
+  const S = UT[type];
+  const hp = team === 'foe' ? S.hp * G.AI.hpMul : S.hp;
+  const u = { ent: 'u', team, type, x, y, hp, max: hp, cd: 0.5, rt: 0, anim: Math.random() * 5, flash: 0,
+    face: team === 'me' ? 1 : -1, tgt: null, slot: team === 'me' ? G.slot++ : rint(30), wave: false,
+    st: 'find', carry: 0, mine: null, t: 0 };
+  G.units.push(u);
+  return u;
+}
+// Per-team commander state. 'me' fields live on G (money, flag, attackMode, tool, made, collected),
+// 'foe' fields live on G.ai with the same names. Always go through SIDE(team) in team-agnostic code.
+const SIDE = team => team === 'me' ? G : G.ai;
+const otherTeam = team => team === 'me' ? 'foe' : 'me';
+const isCombat = u => u.ent === 'u' && u.type !== 'harv' && u.type !== 'eng';
+const alive = e => !e.dead;
+function teamBuildings(team, kind) { return G.builds.filter(b => b.team === team && !b.dead && b.built >= 1 && (!kind || b.kind === kind)); }
+function hasBuilt(team, kind) { return G.builds.some(b => b.team === team && !b.dead && b.built >= 1 && b.kind === kind); }
+function slotOffset(k) { if (k === 0) return [0, 0]; const a = k * 2.4, r = 20 * Math.sqrt(k); return [Math.cos(a) * r, Math.sin(a) * r * 1.2]; }
+
+// ======================= PLAYER ACTIONS =======================
+function canBuild(kind, team = 'me') { const need = BT[kind].need; return !need || hasBuilt(team, need); }
+function canMake(type, team = 'me') { return hasBuilt(team, UT[type].from); }
+// col = an x from COLS(team), row = a y from MAP.rows
+function placeBuilding(kind, col, row, team = 'me') {
+  const x = col, y = row + 28, sd = SIDE(team);
+  if (cellBusy(team, x, y)) return false;
+  if (!canBuild(kind, team) || sd.money < BT[kind].cost) return false;
+  sd.money -= BT[kind].cost;
+  const b = addBuilding(team, kind, x, y, false);
+  b.hp = b.max * 0.3;
+  snd('place'); poof(x, y - 20, '#fde047', 8);
+  sd.tool = null;
+  return b;
+}
+function cellBusy(team, x, y) { return G.builds.some(b => b.team === team && !b.dead && Math.abs(b.x - x) < 10 && Math.abs(b.y - y) < 10); }
+function queueUnit(team, type) {
+  const S = UT[type];
+  const srcs = teamBuildings(team, S.from);
+  if (!srcs.length) return 'lock';
+  const cost = S.cost;
+  if (SIDE(team).money < cost) return 'money';
+  const src = srcs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
+  if (src.queue.length >= QUEUE_MAX) return 'full';
+  if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= UNIT_CAP) return 'full';
+  SIDE(team).money -= cost;
+  src.queue.push(type);
+  return 'ok';
+}
+function setFlag(x, y, attack, team = 'me') {
+  const sd = SIDE(team);
+  sd.flag = { x: clamp(x, MAP.field.x0 + 20, MAP.field.x1 - 20), y: clamp(y, MAP.field.y0 + 20, MAP.field.y1 - 10) };
+  sd.attackMode = !!attack;
+  sd.flagPop = 0.4;
+}
+
+// ======================= UPDATE =======================
+function update(dt) {
+  G.anim += dt;
+  G.shake = Math.max(0, G.shake - dt);
+  G.alertT = Math.max(0, G.alertT - dt);
+  if (G.flagPop) G.flagPop = Math.max(0, G.flagPop - dt);
+  if (G.ai.flagPop) G.ai.flagPop = Math.max(0, G.ai.flagPop - dt);
+  if (G.mode === 'run') {
+    G.t += dt;
+    G.money += G.M.trickle * dt;
+    G.ai.money += 1 * dt;
+    for (const m of G.mines) m.gold = Math.min(m.max, m.gold + MINE_REGROW * dt);
+    for (const b of G.builds) if (!b.dead) updBuilding(b, dt);
+    for (const u of G.units) if (!u.dead) { if (u.type === 'harv') updHarv(u, dt); else if (u.type === 'eng') updEng(u, dt); else updCombat(u, dt); }
+    separate();
+    for (const u of G.units) { u.x = clamp(u.x, MAP.field.x0, MAP.field.x1); u.y = clamp(u.y, MAP.field.y0, MAP.field.y1); }
+    for (const bl of G.bullets) updBullet(bl, dt);
+    G.units = G.units.filter(alive);
+    G.builds = G.builds.filter(b => !b.dead || b === G.hq || (G.fort && b === G.fort));
+    G.bullets = G.bullets.filter(b => !b.done);
+    if (G.M.ai) { G.ai.tick -= dt; if (G.ai.tick <= 0) { G.ai.tick = 1; aiThink(); } }
+    checkGoals(dt);
+  }
+  for (const u of G.units) { u.flash -= dt; u.anim += dt; }
+  for (const b of G.builds) b.flash -= dt;
+  updFx(dt);
+}
+function updBuilding(b, dt) {
+  if (b.built < 1) {
+    const bt = BT[b.kind];
+    b.built = Math.min(1, b.built + dt / bt.time);
+    if (b.team === 'me') b.hp = Math.min(b.max, b.hp + b.max * 0.7 * dt / bt.time);
+    if (b.built >= 1) onBuilt(b);
+    return;
+  }
+  if (b.queue.length) {
+    const type = b.queue[0];
+    b.prog += dt;
+    if (b.prog >= UT[type].time) {
+      b.prog = 0; b.queue.shift();
+      const dir = b.team === 'me' ? 1 : -1;
+      const u = spawnUnit(b.team, type, b.x + dir * 40, b.y - 4 + (Math.random() * 10 - 5));
+      if (b.team === 'me') {
+        snd('ready'); text(b.x, b.y - 70, `${UT[type].name}!`, '#fff', 20); sayReady(type);
+        if (G.made[type] !== undefined) G.made[type]++;
+      }
+      if (b.team === 'foe' && G.ai.waveNow) u.wave = true;
+    }
+  }
+  if (b.kind === 'tower') shoot(b, dt, b.cx, b.cy - 36, TOWER_GUN);
+  if (b.kind === 'hq') shoot(b, dt, b.x + 29, b.y - 92, HQ_GUN);
+  if (b.kind === 'fort') shoot(b, dt, b.x - 29, b.y - 92, HQ_GUN);
+}
+function onBuilt(b) {
+  if (b.team !== 'me') return;
+  snd('built'); text(b.x, b.y - 80, 'Ready! 🎉', '#fff', 22); poof(b.x, b.y - 30, '#93c5fd', 10);
+  say('Construction complete!', { force: true });
+  if (b.kind === 'refinery') { spawnUnit('me', 'harv', b.x + 36, b.y); text(b.x, b.y - 105, 'Free Digger!', '#fde047', 20); }
+}
+function shoot(b, dt, ox, oy, gun) {
+  b.cd -= dt; if (b.cd > 0) return;
+  let best = null, bd = gun.rng;
+  for (const u of G.units) {
+    if (u.team === b.team || u.dead) continue;
+    const d = Math.hypot(u.x - ox, u.y - 20 - oy);
+    if (d < bd) { bd = d; best = u; }
+  }
+  if (!best) return;
+  const [tx, ty] = tp(best);
+  b.ang = Math.atan2(ty - oy, tx - ox);
+  fire(ox + Math.cos(b.ang) * 18, oy + Math.sin(b.ang) * 18, best, gun.dmg, b.team === 'me' ? '#facc15' : '#fb7185', 6, 1, b.team);
+  b.cd = gun.cd;
+}
+function tp(e) {
+  if (e.ent === 'b') return [e.cx, e.cy];
+  return [e.x, e.y - (e.type === 'plane' ? 36 : e.type === 'boss' ? 55 : e.type === 'harv' ? 10 : 18)];
+}
+function radius(e) { return e.ent === 'b' ? e.r : e.type === 'boss' ? 24 : 12; }
+function findTarget(u, aggro) {
+  let best = null, bs = 1e9;
+  for (const v of G.units) {
+    if (v.dead || v.team === u.team) continue;
+    const d = Math.hypot(v.x - u.x, v.y - u.y) - radius(v);
+    if (d > aggro) continue;
+    const s = d - (v.type === 'harv' ? 0 : 40);
+    if (s < bs) { bs = s; best = v; }
+  }
+  for (const b of G.builds) {
+    if (b.dead || b.team === u.team) continue;
+    const [bx, by] = tp(b);
+    const d = Math.hypot(bx - u.x, by - u.y) - b.r;
+    if (d > aggro) continue;
+    const s = d + 30;
+    if (s < bs) { bs = s; best = b; }
+  }
+  return best;
+}
+function orderPoint(u) {
+  const [ox, oy] = slotOffset(u.slot % 24);
+  if (u.team === 'me' || G.vs) { const f = SIDE(u.team).flag; return [f.x + ox, f.y + oy]; }
+  if (u.wave) return [G.hq.x + 60 + ox * 0.5, G.hq.y + oy * 0.6];
+  return [MAP.guard.x + ox, MAP.guard.y + oy];
+}
+function moveTo(u, x, y, spd, dt, stopDist = 6) {
+  const dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy);
+  if (d < stopDist) return true;
+  const step = Math.min(d, spd * dt);
+  u.x += dx / d * step; u.y += dy / d * step;
+  if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
+  return false;
+}
+function updCombat(u, dt) {
+  const S = UT[u.type];
+  u.cd -= dt; u.rt -= dt;
+  const aiFoe = u.team === 'foe' && !G.vs; // enemy-brain unit (guards at home until it joins a wave)
+  const aggro = (aiFoe && !u.wave) ? GUARD_AGGRO : AGGRO;
+  const [ox, oy] = orderPoint(u);
+  const leashed = !(aiFoe && u.wave) && Math.hypot(ox - u.x, oy - u.y) > LEASH;
+  if (u.tgt && (u.tgt.dead || leashed || Math.hypot(tp(u.tgt)[0] - u.x, tp(u.tgt)[1] - u.y) > aggro * 1.6)) u.tgt = null;
+  if (u.rt <= 0 && !leashed) { u.rt = 0.35 + Math.random() * 0.2; const n = findTarget(u, aggro); if (n) u.tgt = n; }
+  if (u.tgt) {
+    const [tx, ty] = tp(u.tgt);
+    const d = Math.hypot(tx - u.x, ty - u.y) - radius(u.tgt);
+    if (d > S.rng) { moveTo(u, tx, ty, S.spd, dt, 0); return; }
+    if (Math.abs(tx - u.x) > 2) u.face = tx > u.x ? 1 : -1;
+    if (u.cd <= 0) { attack(u, u.tgt); u.cd = S.cd; }
+    return;
+  }
+  // armies march together at tank speed when travelling (full speed once fighting)
+  const marching = ((u.team === 'me' || G.vs) && SIDE(u.team).attackMode) || (aiFoe && u.wave);
+  moveTo(u, ox, oy, marching ? Math.min(S.spd, UT.tank.spd) : S.spd, dt);
+}
+function attack(u, t) {
+  let mult = 1;
+  if (t.ent === 'b') mult = VS_BUILD[u.type] || 1;
+  else if (BEATS[u.type] === t.type) mult = 2.5;
+  else if (BEATS[t.type] === u.type) mult = 0.5;
+  const yOff = u.type === 'plane' ? 36 : u.type === 'boss' ? 50 : 20;
+  fire(u.x + u.face * 20, u.y - yOff, t, UT[u.type].dmg * mult, u.team === 'me' ? '#2563eb' : '#dc2626', u.type === 'boss' ? 8 : 5, mult, u.team);
+}
+function updHarv(h, dt) {
+  const bigMap = MAP.name === 'big';
+  const S = bigMap ? { ...UT.harv, spd: UT.harv.spd * 1.35, carry: 70 } : UT.harv;
+  const myRefs = teamBuildings(h.team, 'refinery');
+  if (h.st === 'find') {
+    if (!myRefs.length) { const home = h.team === 'me' ? MAP.hq : MAP.fort; moveTo(h, home.x + (h.team === 'me' ? 80 : -80), home.y + 60, S.spd, dt); return; }
+    if (h.carry > 0) { h.st = 'back'; return; }
+    const ref = nearest(h, myRefs);
+    let best = null, bd = 1e9;
+    for (const m of G.mines) {
+      if (m.gold < 10) continue;
+      const busy = G.units.filter(o => o !== h && o.type === 'harv' && o.mine === m).length;
+      const d = Math.hypot(m.x - ref.x, m.y - ref.y) + busy * 70;
+      if (d < bd) { bd = d; best = m; }
+    }
+    if (!best) { moveTo(h, ref.x + (h.team === 'me' ? 40 : -40), ref.y + 10, S.spd, dt); return; }
+    h.mine = best; h.st = 'go';
+  }
+  if (h.st === 'go') {
+    if (!h.mine || h.mine.gold < 10) { h.st = 'find'; h.mine = null; return; }
+    if (moveTo(h, h.mine.x + (h.team === 'me' ? -22 : 22), h.mine.y + 8, S.spd, dt, 8)) { h.st = 'dig'; h.t = S.dig; }
+    return;
+  }
+  if (h.st === 'dig') {
+    h.t -= dt;
+    if (Math.random() < dt * 4) sparks(h.mine.x, h.mine.y - 5, '#fde047', 2);
+    if (h.t > 0) return;
+    const take = Math.min(S.carry, Math.floor(h.mine.gold));
+    h.mine.gold -= take; h.carry = take; h.st = take > 0 ? 'back' : 'find';
+    return;
+  }
+  if (h.st === 'back') {
+    if (!myRefs.length) { h.st = 'find'; return; }
+    const ref = nearest(h, myRefs);
+    h.ref = ref;
+    if (moveTo(h, ref.x + (h.team === 'me' ? 34 : -34), ref.y, S.spd, dt, 8)) { h.st = 'unload'; h.t = 0.8; }
+    return;
+  }
+  if (h.st === 'unload') {
+    h.t -= dt; if (h.t > 0) return;
+    if (h.team === 'me') {
+      G.money += h.carry; G.collected += h.carry; text(h.x, h.y - 40, `+${h.carry}💰`, '#fde047', 22); snd('coin');
+    } else if (G.vs) { G.ai.money += h.carry; G.ai.collected += h.carry; text(h.x, h.y - 40, `+${h.carry}💰`, '#fde047', 22); }
+    else G.ai.money += h.carry * G.AI.income;
+    h.carry = 0; h.st = 'find'; h.mine = null;
+  }
+}
+function updEng(e, dt) {
+  const S = UT.eng, dir = e.team === 'me' ? 1 : -1;
+  e.fixing = false;
+  if (e.fixT && (e.fixT.dead || e.fixT.hp >= e.fixT.max)) {
+    if (!e.fixT.dead && e.team === 'me') { text(e.fixT.cx, e.fixT.cy - 50, 'All fixed! ✨', '#bbf7d0', 22); say('All fixed!'); }
+    e.fixT = null;
+  }
+  if (!e.fixT) {
+    const hurt = G.builds.filter(b => b.team === e.team && !b.dead && b.built >= 1 && b.hp < b.max);
+    if (hurt.length) {
+      const load = b => G.units.filter(o => o !== e && o.type === 'eng' && o.fixT === b).length;
+      hurt.sort((a, b) => (load(a) - load(b)) * 400 + (a.hp / a.max - b.hp / b.max) * 300 + Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
+      e.fixT = hurt[0];
+      if (e.team === 'me') say(pick(['Fixing it!', 'I can fix it!', 'Repairing, sir!']));
+    }
+  }
+  if (!e.fixT) {
+    const home = e.team === 'me' ? MAP.hq : MAP.fort;
+    const [ox, oy] = slotOffset(e.slot % 8);
+    moveTo(e, home.x + dir * 95 + ox * 0.6, home.y + 80 + oy * 0.4, S.spd, dt);
+    return;
+  }
+  const b = e.fixT, big = b.kind === 'hq' || b.kind === 'fort';
+  const tx = b.x + (big ? dir * 60 : dir * 30), ty = b.y + (big ? 30 : 8);
+  if (!moveTo(e, tx, ty, S.spd, dt, 10)) return;
+  e.face = -dir;
+  if (G.t - (b.lastHit || -99) < 2) return; // can't fix while it's being shot
+  e.fixing = true;
+  b.hp = Math.min(b.max, b.hp + S.fix * (e.team === 'me' ? 1 : 0.5) * dt);
+  if (Math.random() < dt * 6) G.fx.push({ x: b.cx + (Math.random() - 0.5) * 40, y: b.cy + (Math.random() - 0.5) * 30, vx: 0, vy: -40, life: 0.6, max: 0.6, col: '#4ade80', r: 4, star: true, g: 0 });
+}
+function nearest(e, list) {
+  let best = null, bd = 1e9;
+  for (const o of list) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function separate() {
+  const us = G.units;
+  for (let i = 0; i < us.length; i++) {
+    const a = us[i]; if (a.dead || a.type === 'harv' || a.type === 'eng') continue;
+    for (let j = i + 1; j < us.length; j++) {
+      const b = us[j]; if (b.dead || b.type === 'harv' || b.type === 'eng') continue;
+      if ((a.type === 'plane') !== (b.type === 'plane')) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+      const min = (a.type === 'boss' || b.type === 'boss') ? 40 : 22;
+      if (d >= min) continue;
+      const push = (min - d) * 0.5, nx = dx / d, ny = dy / d;
+      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    }
+    a.x = clamp(a.x, MAP.field.x0, MAP.field.x1); a.y = clamp(a.y, MAP.field.y0, MAP.field.y1);
+  }
+}
+function fire(x, y, t, dmg, col, r, mult, team) {
+  G.bullets.push({ x, y, t, dmg, col, r, mult, team, spd: 520 });
+  snd('pew');
+}
+function updBullet(b, dt) {
+  if (b.t.dead) { b.done = true; return; }
+  const [tx, ty] = tp(b.t);
+  const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy), step = b.spd * dt;
+  if (d <= step + 4) { b.done = true; hit(b.t, b.dmg, b.mult, b.team); return; }
+  b.x += dx / d * step; b.y += dy / d * step;
+}
+function hit(t, dmg, mult, byTeam) {
+  if (t.dead) return;
+  t.hp -= dmg; t.flash = 0.12;
+  if (t.ent === 'b') t.lastHit = G.t;
+  const [tx, ty] = tp(t);
+  if (mult >= 2.5) text(tx, ty - 26, 'SUPER!', '#fde047', 22);
+  sparks(tx, ty, '#fff7ae', 3);
+  if (t.team === 'me' && byTeam === 'foe' && (t.ent === 'b' || t.type === 'harv') && G.t - G.lastAlert > 12) {
+    G.lastAlert = G.t; G.alertT = 1.5; snd('alarm'); toast(t.type === 'harv' ? 'Digger under attack!' : 'Base under attack!');
+    say(t.type === 'harv' ? 'Our digger is under attack!' : 'Our base is under attack!', { force: true }); ping(t.x, t.y);
+  }
+  if (t === G.hq) G.shake = 0.15;
+  if (t.hp <= 0) { t.hp = 0; kill(t); }
+}
+function kill(t) {
+  t.dead = true;
+  const [tx, ty] = tp(t);
+  if (t === G.hq) { boom(tx, ty); lose(); return; }
+  if (t === G.fort) { boom(tx, ty); win(); return; }
+  if (t.ent === 'b') { boom(tx, ty); text(tx, ty - 50, 'KABOOM!', '#fff', 26); return; }
+  poof(tx, ty, t.team === 'me' ? '#60a5fa' : '#f87171', 12);
+  text(tx, ty - 26, pick(SILLY), '#fff', 22);
+  snd('pop');
+  if (t.type === 'boss') { boom(tx, ty); toast('Boss down! 🎉'); }
+}
+
+// ======================= ENEMY BRAIN =======================
+function aiThink() {
+  const A = G.AI, ai = G.ai;
+  const myArmy = G.units.filter(u => u.team === 'foe' && isCombat(u) && !u.wave);
+  const harvs = G.units.filter(u => u.team === 'foe' && u.type === 'harv').length + queuedOf('foe', 'harv');
+  const refs = teamBuildings('foe', 'refinery').length;
+  ai.waveNow = false;
+  // 1. diggers
+  if (refs && harvs < refs + A.extraHarv) { queueUnit('foe', 'harv'); return; }
+  // 1b. one engineer to fix the base (smart enemies)
+  const hurt = G.builds.some(b => b.team === 'foe' && !b.dead && b.built >= 1 && b.hp < b.max * 0.8);
+  const engs = G.units.filter(u => u.team === 'foe' && u.type === 'eng').length + queuedOf('foe', 'eng');
+  if (A.smart > 0 && hurt && engs < 1 && ai.money >= UT.eng.cost) queueUnit('foe', 'eng');
+  // 2. next building in order
+  while (ai.idx < AI_ORDER.length && (AI_ORDER[ai.idx][4] || 0) > A.extraTowers) ai.idx++;
+  const next = AI_ORDER[ai.idx];
+  let saving = false;
+  if (next && G.t >= next[3]) {
+    const [kind, ci, ri] = next;
+    const x = MAP.ecols[ci], y = MAP.rows[ri + MAP.aiRowOff] + 28;
+    if (cellBusy('foe', x, y)) ai.idx++;
+    else if (ai.money >= BT[kind].cost) { ai.money -= BT[kind].cost; addBuilding('foe', kind, x, y, false); ai.idx++; }
+    else saving = myArmy.length >= 2;
+  }
+  // 3. army
+  if (!saving) {
+    const types = ['robot', 'tank', 'plane'].filter(t => hasBuilt('foe', UT[t].from));
+    if (types.length) {
+      let type = pick(types);
+      if (Math.random() < A.smart) {
+        const cnt = { robot: 0, tank: 0, plane: 0 };
+        for (const u of G.units) if (u.team === 'me' && cnt[u.type] !== undefined) cnt[u.type]++;
+        const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+        if (cnt[top] > 0 && types.includes(BEATEN_BY[top])) type = BEATEN_BY[top];
+      }
+      queueUnit('foe', type);
+    }
+  }
+  // 4. attack wave
+  if (G.t >= A.first && myArmy.length >= ai.threshold) {
+    const keep = MAP.name === 'big' ? 2 : 0;
+    const n = MAP.name === 'big' ? myArmy.length - keep : Math.min(myArmy.length, ai.threshold + 2);
+    myArmy.sort((a, b) => a.x - b.x).slice(0, n).forEach(u => { u.wave = true; });
+    ai.waves++; ai.threshold = Math.min(ai.threshold + A.inc, 10);
+    toast('⚠️ Grumpy attack!'); snd('alarm'); G.alertT = 2.5;
+    say('Warning! Enemy approaching!', { force: true }); ping(MAP.guard.x, MAP.guard.y);
+  }
+  // 5. boss
+  if (A.boss && !ai.bossDone && G.fort.hp < G.fort.max * 0.5) {
+    ai.bossDone = true;
+    const u = spawnUnit('foe', 'boss', G.fort.x - 70, G.fort.y + 30); u.wave = true;
+    toast('BOSS BOT! 👾'); snd('alarm'); G.alertT = 2;
+    say('Warning! Boss bot!', { force: true, pitch: 0.7 }); ping(u.x, u.y);
+  }
+}
+function queuedOf(team, type) { return G.builds.reduce((s, b) => s + (b.team === team ? b.queue.filter(q => q === type).length : 0), 0); }
+
+// ======================= GOALS / END =======================
+const WAVE_NAMES = { robot: 'Robots', tank: 'Tanks', plane: 'Jets' };
+function waveMain(w) { const c = {}; for (const t of w) c[t] = (c[t] || 0) + 1; return Object.keys(c).sort((x, y) => c[y] - c[x])[0]; }
+function spawnWave(w) {
+  w.forEach((type, i) => { const u = spawnUnit('foe', type, MAP.field.x1 - 30 + (i % 2) * 20, MAP.waveY[0] + (i * 67) % (MAP.waveY[1] - MAP.waveY[0])); u.wave = true; });
+  snd('alarm'); G.alertT = 1.5;
+  say('Enemy approaching!', { force: true }); ping(MAP.field.x1 - 40, (MAP.waveY[0] + MAP.waveY[1]) / 2);
+}
+function runWaves(st, dt) {
+  if (G.waveIdx < 0) { G.waveIdx = 0; G.waveT = 7; G.announced = -1; }
+  if (G.units.some(u => u.team === 'foe' && !u.dead)) return false;
+  if (G.waveIdx >= st.waves.length) return true;
+  const w = st.waves[G.waveIdx];
+  G.waveType = waveMain(w);
+  if (G.announced !== G.waveIdx) {
+    G.announced = G.waveIdx;
+    G.waveT = Math.max(G.waveT, 7);
+    const c = BEATEN_BY[G.waveType];
+    const tip = st.waves.length > 1 && G.M.allowed.includes('make:' + c) ? ` Make ${UT[c].name}s!` : '';
+    toast(`Next: ${w.length} ${WAVE_NAMES[G.waveType]}!${tip}`);
+  }
+  G.waveT -= dt;
+  if (G.waveT > 0) return false;
+  spawnWave(w); G.waveIdx++; G.waveT = 7;
+  return false;
+}
+function waveProg(st) {
+  if (G.waveIdx < 0) return '';
+  const fighting = G.units.some(u => u.team === 'foe' && !u.dead);
+  const n = st.waves.length;
+  if (fighting) return n > 1 ? `⚔️ Battle ${G.waveIdx}/${n}` : '⚔️ Fight!';
+  if (G.waveIdx >= n) return '';
+  return `⏳ ${n > 1 ? `Battle ${G.waveIdx + 1}/${n} ` : ''}in ${Math.ceil(Math.max(0, G.waveT))}s`;
+}
+function currentStep() { const st = G.M.steps; return st[Math.min(G.goal, st.length - 1)]; }
+function currentHint() {
+  if (G.goal >= G.M.steps.length) return null;
+  const st = G.M.steps[G.goal];
+  if (!st.waves) return st.btn || null;
+  if (!G.waveType) return null;
+  const c = 'make:' + BEATEN_BY[G.waveType];
+  return G.M.allowed.includes(c) ? c : 'make:robot';
+}
+function checkGoals(dt) {
+  const steps = G.M.steps;
+  if (G.goal >= steps.length) return;
+  const st = steps[G.goal];
+  const done = st.waves ? runWaves(st, dt) : st.check(G);
+  if (!done) return;
+  G.goal++;
+  snd('goal');
+  const el = $('#goal'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  if (G.goal >= steps.length) { win(); return; }
+  if (G.M.kind === 'train') say('Good job! ' + steps[G.goal].text, { force: true, pitch: 1.1 });
+  G.money += 50;
+  text(G.hq.x + 40, G.hq.y - 120, 'Good job! +50💰', '#fde047', 24);
+  refreshHud(); refreshBar();
+}
+function win() {
+  if (G.ended) return;
+  G.ended = true; G.mode = 'over';
+  const r = G.hq.hp / G.hq.max, st = r >= 0.7 ? 3 : r >= 0.35 ? 2 : 1;
+  SAVE.stars[G.M.id] = Math.max(starsOf(G.M), st); save();
+  for (const u of G.units) if (u.team === 'foe') { u.dead = true; poof(u.x, u.y - 20, '#f87171', 6); }
+  confetti(130); snd('win'); say('Mission accomplished!', { force: true });
+  const g = G; setTimeout(() => { if (G === g) winCard(st); }, 1600);
+}
+function lose() {
+  if (G.ended) return;
+  G.ended = true; G.mode = 'over'; G.shake = 0.5;
+  setTimeout(() => snd('lose'), 300); say('Oh no! Our base is gone!', { force: true });
+  const g = G; setTimeout(() => { if (G === g) loseCard(); }, 1500);
+}
+
+// ======================= FX =======================
+function poof(x, y, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 140;
+    G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0.6 + Math.random() * 0.3, max: 0.9, col, r: 4 + Math.random() * 5, star: Math.random() < 0.4, g: 300 });
+  }
+}
+function sparks(x, y, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 80;
+    G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25, max: 0.25, col, r: 3, g: 0 });
+  }
+}
+function boom(x, y) { poof(x, y, '#fb923c', 22); poof(x, y, '#fde047', 16); poof(x, y, '#94a3b8', 12); G.shake = 0.45; snd('boom'); }
+function confetti(n) {
+  const cols = ['#f472b6', '#facc15', '#60a5fa', '#4ade80', '#c084fc', '#fb923c'];
+  for (let i = 0; i < n; i++) G.fx.push({ x: CAM.x + Math.random() * W, y: CAM.y - 20 - Math.random() * 200, vx: (Math.random() - 0.5) * 80, vy: 80 + Math.random() * 120,
+    life: 3.5, max: 3.5, col: pick(cols), r: 5 + Math.random() * 4, conf: true, rot: Math.random() * 6, g: 30 });
+}
+function text(x, y, s, col, size) { G.texts.push({ x, y, s, col, size, life: 1.2, max: 1.2 }); }
+function updFx(dt) {
+  for (const p of G.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt; if (p.conf) p.rot += dt * 6; }
+  G.fx = G.fx.filter(p => p.life > 0);
+  for (const t of G.texts) { t.y -= 42 * dt; t.life -= dt; }
+  G.texts = G.texts.filter(t => t.life > 0);
+}
+
+// ======================= DRAW =======================
+const clouds = [{ x: 200, y: 40, s: 1 }, { x: 650, y: 28, s: 1.3 }, { x: 1000, y: 55, s: 0.9 }, { x: 1500, y: 45, s: 1.1 }, { x: 2100, y: 32, s: 1 }];
+let idleT = 0;
+function draw(dt) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (BG) ctx.drawImage(BG, CAM.x * BGK, CAM.y * BGK, W * BGK, H * BGK, 0, 0, cv.width, cv.height);
+  ctx.setTransform(K, 0, 0, K, -CAM.x * K, -CAM.y * K);
+  for (const c of clouds) {
+    c.x += dt * 8 * c.s; if (c.x > MAP.WW + 100) c.x = -100;
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const [dx, dy, r] of [[0, 0, 20], [22, -8, 24], [46, 0, 18], [22, 6, 18]]) { circ(ctx, c.x + dx * c.s, c.y + dy * c.s, r * c.s); ctx.fill(); }
+  }
+  if (!G) {
+    idleT += dt;
+    for (const m of MAP.mines) drawMine(ctx, { ...m, gold: m.max }, idleT);
+    return;
+  }
+  const t = G.anim;
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - 0.5) * 18 * G.shake, (Math.random() - 0.5) * 18 * G.shake);
+  // build cells
+  if (SIDE(ME).tool) {
+    for (const x of COLS(ME)) for (const r of MAP.rows) {
+      const busy = cellBusy(ME, x, r + 28);
+      ctx.save(); ctx.translate(x, r + 8);
+      const pulse = busy ? 1 : 1 + Math.sin(t * 6) * 0.05; ctx.scale(pulse, pulse);
+      ctx.fillStyle = busy ? 'rgba(239,68,68,.12)' : 'rgba(255,255,255,.35)'; rr(ctx, -32, -32, 64, 64, 14); ctx.fill();
+      if (!busy) {
+        ctx.setLineDash([8, 6]); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; rr(ctx, -32, -32, 64, 64, 14); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#fff'; ctx.font = FONT(30); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', 0, 1);
+      }
+      ctx.restore();
+    }
+  }
+  for (const m of G.mines) drawMine(ctx, m, t);
+  // flag
+  if (G.M.allowed.includes('make:robot')) drawFlag(ctx, SIDE(ME).flag.x, SIDE(ME).flag.y, t);
+  // depth-sorted world
+  const ents = [...G.builds.filter(b => !b.dead || b.kind === 'hq' || b.kind === 'fort'), ...G.units];
+  ents.sort((a, b) => a.y - b.y);
+  for (const e of ents) {
+    if (!inView(e.x, e.y, 140)) continue;
+    if (e.ent === 'b') drawBuilding(ctx, e, t);
+    else if (e.type === 'harv') {
+      drawTruck(ctx, e.x, e.y, 0.9, e.face, e.carry, e.team, e.flash);
+      if (e.st === 'dig') { ctx.font = FONT(16); ctx.textAlign = 'center'; ctx.fillText('⛏️', e.x + e.face * 18, e.y - 30 + Math.sin(t * 14) * 3); }
+      if (e.hp < e.max) hpBar(ctx, e.x, e.y - 40, 30, e.hp / e.max, 4);
+    } else {
+      drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face);
+      if (e.type === 'eng' && e.fixing) { ctx.font = FONT(18); ctx.textAlign = 'center'; ctx.fillText('🔧', e.x, e.y - 58 + Math.sin(t * 12) * 3); }
+      if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : 30), e.type === 'boss' ? 70 : 32, e.hp / e.max, 4); }
+    }
+  }
+  for (const b of G.bullets) {
+    ctx.fillStyle = b.col; circ(ctx, b.x, b.y, b.r); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(ctx, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35); ctx.fill();
+  }
+  for (const p of G.fx) {
+    ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col;
+    if (p.conf) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); }
+    else if (p.star) starShape(ctx, p.x, p.y, p.r * 1.3);
+    else { circ(ctx, p.x, p.y, p.r); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  for (const tx of G.texts) {
+    ctx.globalAlpha = clamp(tx.life / tx.max * 1.5, 0, 1);
+    ctx.font = FONT(tx.size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#1e293b'; ctx.strokeText(tx.s, tx.x, tx.y);
+    ctx.fillStyle = tx.col; ctx.fillText(tx.s, tx.x, tx.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  drawMinimap(t);
+  if (G.alertT > 0) {
+    const a = Math.min(1, G.alertT) * (0.5 + 0.5 * Math.sin(t * 14));
+    const g = ctx.createRadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 700);
+    g.addColorStop(0, 'rgba(239,68,68,0)'); g.addColorStop(1, `rgba(239,68,68,${0.45 * a})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+}
+function drawMinimap(t) {
+  if (MAP.name !== 'big') return;
+  const c = ctx, { x, y, w, h } = MM, sx = w / MAP.WW, sy = h / MAP.WH;
+  c.fillStyle = 'rgba(15,23,42,.6)'; rr(c, x - 4, y - 4, w + 8, h + 8, 12); c.fill();
+  c.fillStyle = '#4ade80'; rr(c, x, y, w, h, 8); c.fill();
+  c.fillStyle = 'rgba(234,179,8,.35)'; rr(c, x + MAP.valley[0] * sx, y + MAP.valley[1] * sy, MAP.valley[2] * sx, MAP.valley[3] * sy, 6); c.fill();
+  for (const m of G.mines) if (m.gold > 10) { c.fillStyle = '#facc15'; circ(c, x + m.x * sx, y + m.y * sy, 3); c.fill(); }
+  for (const b of G.builds) {
+    if (b.dead) continue;
+    const big = b.kind === 'hq' || b.kind === 'fort';
+    c.fillStyle = b.team === 'me' ? '#1d4ed8' : '#b91c1c';
+    const s = big ? 9 : 5; c.fillRect(x + b.x * sx - s / 2, y + b.cy * sy - s / 2, s, s);
+  }
+  for (const u of G.units) {
+    c.fillStyle = u.team === 'me' ? '#93c5fd' : '#fca5a5';
+    if (u.type === 'harv' || u.type === 'eng') c.fillStyle = u.team === 'me' ? '#fde047' : '#d6d3d1';
+    circ(c, x + u.x * sx, y + u.y * sy, u.type === 'boss' ? 3.5 : 2); c.fill();
+  }
+  const mf = SIDE(ME).flag; c.fillStyle = SIDE(ME).attackMode ? '#f97316' : '#2563eb'; c.fillRect(x + mf.x * sx - 1, y + (mf.y - 12) * sy - 4, 2, 8);
+  for (const p of G.pings) {
+    const k = (G.anim - p.t) % 1;
+    c.strokeStyle = `rgba(239,68,68,${1 - k})`; c.lineWidth = 2; circ(c, x + p.x * sx, y + p.y * sy, 4 + k * 12); c.stroke();
+  }
+  G.pings = G.pings.filter(p => G.anim - p.t < 4);
+  c.strokeStyle = '#fff'; c.lineWidth = 2;
+  c.strokeRect(x + CAM.x * sx, y + (CAM.y + 68) * sy, W * sx, (H - 180) * sy);
+}
+function ping(x, y) { if (G && MAP.name === 'big') G.pings.push({ x, y, t: G.anim }); }
+function drawFlag(c, x, y, t) {
+  const sd = SIDE(ME), s = 1 + (sd.flagPop || 0) * 1.2;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 2, 12, 4); c.fill();
+  c.strokeStyle = '#475569'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 2); c.lineTo(0, -42); c.stroke();
+  c.fillStyle = sd.attackMode ? '#f97316' : '#3b82f6'; c.beginPath(); c.moveTo(1, -42);
+  for (let i = 0; i <= 4; i++) c.lineTo(1 + i * 7, -42 + Math.sin(t * 6 + i) * 2);
+  for (let i = 4; i >= 0; i--) c.lineTo(1 + i * 7, -26 + Math.sin(t * 6 + i) * 2);
+  c.closePath(); c.fill();
+  c.font = FONT(12); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sd.attackMode ? '⚔️' : '⭐', 15, -34);
+  c.restore();
+}
+function drawBuilding(c, b, t) {
+  if (b.kind === 'hq' || b.kind === 'fort') { drawCommand(c, b, t); return; }
+  c.save();
+  if (b.built < 1) c.globalAlpha = 0.35 + 0.45 * b.built;
+  if (b.kind === 'tower') drawTowerSprite(c, b.x, b.y, 0.9, b.flash, b.ang, b.team);
+  else drawBuildingSprite(c, b.kind, b.team, b.x, b.y, 1, b.flash, t);
+  c.restore();
+  if (b.built < 1) {
+    c.font = FONT(22); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('🔨', b.x + 20, b.y - 60 + Math.abs(Math.sin(t * 8)) * -8);
+    hpBar(c, b.x, b.y - 84, 50, b.built, 6, '#38bdf8');
+    return;
+  }
+  if (b.hp < b.max) hpBar(c, b.x, b.y - 84, 50, b.hp / b.max, 5);
+  if (b.queue.length) {
+    const k = b.prog / UT[b.queue[0]].time;
+    hpBar(c, b.x, b.y + 12, 40, k, 4, '#a78bfa');
+  }
+}
+
+// ======================= UI =======================
+function btnHtml(act, img, label, cls = '') {
+  return `<button class="btn ${cls}" data-act="${act}"><img src="${ICON[img]}" alt=""><span class="lbl">${label}</span><span class="cost"></span><b class="q"></b><span class="prog"><i></i></span></button>`;
+}
+function buildBar() {
+  const ok = a => G.M.allowed.includes(a);
+  const builds = BUILD_KINDS.filter(k => ok('build:' + k)).map(k => btnHtml('build:' + k, k, BT[k].name));
+  const makes = MAKE_TYPES.filter(t => ok('make:' + t)).map(t => btnHtml('make:' + t, t, UT[t].name));
+  const cmds = [ok('attack') ? `<button class="btn cmd atk" data-act="attack"><span class="big">⚔️</span><span class="lbl">ATTACK!</span></button>` : '',
+    ok('home') ? `<button class="btn cmd home" data-act="home"><span class="big">🛡️</span><span class="lbl">Home</span></button>` : ''].filter(Boolean);
+  // too many buttons for one row -> buildings fold into a "🔨 Build" button that opens a tray above the bar
+  const fold = builds.length > 1 && builds.length + makes.length + cmds.length > BAR_MAX_INLINE;
+  const first = fold ? [`<button class="btn cmd" data-act="tray"><span class="big">🔨</span><span class="lbl">Build</span></button>`] : builds;
+  const groups = [first, makes, cmds].filter(g => g.length);
+  $('#bar').innerHTML = groups.map(g => g.join('')).join('<div class="sep"></div>');
+  $('#bar').classList.toggle('few', groups.flat().length <= 5);
+  $('#tray').innerHTML = fold ? builds.join('') : '';
+  closeTray();
+  refreshBar();
+}
+function closeTray() { $('#tray').classList.remove('show'); }
+function toggleTray() { $('#tray').classList.toggle('show'); snd('tap'); refreshBar(); }
+function refreshBar() {
+  if (!G) return;
+  const sd = SIDE(ME);
+  const hintAct = currentHint(), trayOpen = $('#tray').classList.contains('show');
+  const inTray = a => !!$('#tray').querySelector(`[data-act="${a}"]`);
+  for (const el of document.querySelectorAll('#bar .btn, #tray .btn')) {
+    const a = el.dataset.act;
+    if (a === 'tray') {
+      el.classList.toggle('sel', trayOpen || !!sd.tool);
+      el.classList.toggle('hint', !trayOpen && !!hintAct && inTray(hintAct));
+      continue;
+    }
+    let off = false, lock = false, cost = '', sel = false, q = 0, prog = -1, lbl = null;
+    if (a.startsWith('build:')) {
+      const k = a.slice(6), bt = BT[k];
+      lock = !canBuild(k, ME); cost = '💰' + bt.cost; off = sd.money < bt.cost; sel = sd.tool === k;
+      lbl = lock ? '🔒 ' + BT[bt.need].name : bt.name;
+      const pending = G.builds.find(b => b.team === ME && !b.dead && b.kind === k && b.built < 1);
+      if (pending) prog = pending.built;
+    } else if (a.startsWith('make:')) {
+      const t = a.slice(5), ut = UT[t];
+      lock = !canMake(t, ME); cost = '💰' + ut.cost; off = sd.money < ut.cost;
+      lbl = lock ? '🔒 ' + BT[ut.from].name : ut.name;
+      for (const b of G.builds) if (b.team === ME && !b.dead) {
+        q += b.queue.filter(x => x === t).length;
+        if (b.queue[0] === t) prog = Math.max(prog, b.prog / ut.time);
+      }
+    } else if (a === 'attack') sel = sd.attackMode;
+    else if (a === 'home') sel = !sd.attackMode;
+    el.classList.toggle('off', off && !lock); el.classList.toggle('lock', lock); el.classList.toggle('sel', sel);
+    el.classList.toggle('hint', a === hintAct);
+    const c = el.querySelector('.cost'); if (c && c.textContent !== cost) c.textContent = cost;
+    const l = el.querySelector('.lbl'); if (lbl && l.textContent !== lbl) l.textContent = lbl;
+    const qb = el.querySelector('.q'); if (qb) { qb.style.display = q > 0 ? 'block' : 'none'; qb.textContent = q; }
+    const pb = el.querySelector('.prog'); if (pb) { pb.style.display = prog >= 0 ? 'block' : 'none'; if (prog >= 0) pb.firstChild.style.width = Math.round(prog * 100) + '%'; }
+  }
+}
+function refreshHud() {
+  if (!G) return;
+  $('#money').textContent = '💰 ' + Math.floor(SIDE(ME).money);
+  const army = G.units.filter(u => u.team === otherTeam(ME) && isCombat(u)).length;
+  $('#enemy').textContent = '👾 ' + army;
+  const st = currentStep(), n = G.M.steps.length;
+  const prog = st.prog ? st.prog(G) : st.waves ? waveProg(st) : '';
+  const goal = G.M.kind === 'battle' ? `${G.M.em} ${G.M.name} · 🎯 ${st.text}`
+    : `${G.M.em} Step ${Math.min(G.goal + 1, n)}/${n}: ${st.text}${prog ? '  ·  ' + prog : ''}`;
+  const el = $('#goal'); if (el.textContent !== goal) el.textContent = goal;
+  $('#muteBtn').textContent = SAVE.mute ? '🔇' : '🔊';
+  $('#voiceBtn').classList.toggle('on', !!SAVE.voice); $('#voiceBtn').style.opacity = SAVE.voice ? 1 : 0.45;
+}
+function nope(el) { snd('nope'); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
+// homeSpot(team): where a team's army waits when it presses Home
+const homeSpot = team => team === 'me' ? MAP.home : MAP.guard;
+// A bar button press. team defaults to this screen's team; a 2-player host calls act(a, null, 'foe') for the guest.
+// UI feedback (sounds, toasts, voice, shake) only plays when team === ME.
+function act(a, el, team = ME) {
+  if (!G || G.paused || G.mode !== 'run') return;
+  const local = team === ME, sd = SIDE(team);
+  const no = msg => { if (local) { nope(el); if (msg) toast(msg); } };
+  if (a.startsWith('build:')) {
+    const k = a.slice(6);
+    if (!canBuild(k, team)) { no(`First build: ${BT[BT[k].need].name}`); return; }
+    if (sd.money < BT[k].cost) { no(); if (local) say('Not enough gold!'); return; }
+    sd.tool = sd.tool === k ? null : k; if (local) snd('tap');
+    const cx = COLS(team)[2];
+    if (local && sd.tool && MAP.name === 'big' && !inView(cx, MAP.rows[3])) lookAtPt(cx + (team === 'me' ? 200 : -200), MAP.rows[3]);
+  } else if (a.startsWith('make:')) {
+    const t = a.slice(5);
+    const r = queueUnit(team, t);
+    if (r === 'lock') { no(`First build: ${BT[UT[t].from].name}`); return; }
+    if (r === 'money' && local) say('Not enough gold!');
+    if (r !== 'ok') { no(); return; }
+    if (local) snd('queue');
+  } else if (a === 'attack') {
+    const f = attackFlag(team); setFlag(f.x, f.y, true, team);
+    if (local) { snd('attack'); toast('ATTACK! ⚔️'); say('Sir, yes sir! Attack!', { force: true, pitch: 0.8 }); }
+  } else if (a === 'home') {
+    const h = homeSpot(team); setFlag(h.x, h.y, false, team);
+    if (local) { snd('tap'); toast('Back home! 🛡️'); say('Back to base, sir!', { force: true }); }
+  }
+  if (local) { refreshBar(); refreshHud(); }
+}
+for (const id of ['#bar', '#tray']) $(id).addEventListener('pointerdown', e => {
+  const el = e.target.closest('.btn'); if (!el) return;
+  e.preventDefault();
+  if (el.dataset.act === 'tray') { if (G && !G.paused && G.mode === 'run') toggleTray(); return; }
+  act(el.dataset.act, el);
+  if (id === '#tray' && SIDE(ME).tool) closeTray(); // picked a building -> tray closes, now tap a + spot
+});
+function toScreen(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+const inMini = p => MAP.name === 'big' && p.x >= MM.x && p.x <= MM.x + MM.w && p.y >= MM.y && p.y <= MM.y + MM.h;
+function jumpMini(p) { lookAtPt((p.x - MM.x) / MM.w * MAP.WW, (p.y - MM.y) / MM.h * MAP.WH); }
+let PTR = null;
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.paused || G.mode !== 'run') return;
+  const s = toScreen(e);
+  closeTray();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (inMini(s)) { jumpMini(s); PTR = { mini: true }; return; }
+  PTR = { sx: s.x, sy: s.y, cx: CAM.x, cy: CAM.y, drag: false };
+});
+cv.addEventListener('pointermove', e => {
+  if (!PTR || !G) return;
+  const s = toScreen(e);
+  if (PTR.mini) { jumpMini(s); return; }
+  if (MAP.name !== 'big') return;
+  const dx = s.x - PTR.sx, dy = s.y - PTR.sy;
+  if (!PTR.drag && Math.hypot(dx, dy) > 14) PTR.drag = true;
+  if (!PTR.drag) return;
+  CAM.x = PTR.cx - dx; CAM.y = PTR.cy - dy; clampCam();
+});
+cv.addEventListener('pointerup', e => {
+  const p = PTR; PTR = null;
+  if (!p || p.mini || p.drag || !G || G.paused || G.mode !== 'run') return;
+  const s = toScreen(e);
+  tapWorld(s.x + CAM.x, s.y + CAM.y);
+});
+cv.addEventListener('pointercancel', () => { PTR = null; });
+cv.addEventListener('wheel', e => {
+  if (!G || MAP.name !== 'big') return;
+  e.preventDefault();
+  CAM.x += e.deltaX + (e.shiftKey ? e.deltaY : 0); CAM.y += e.shiftKey ? 0 : e.deltaY; clampCam();
+}, { passive: false });
+// A tap on the battlefield in WORLD coordinates (place the selected building, or move the flag).
+// team defaults to this screen's team; a 2-player host calls tapWorld(x, y, 'foe') for the guest.
+function tapWorld(x, y, team = ME) {
+  const p = { x, y }, local = team === ME, sd = SIDE(team);
+  if (p.y < MAP.field.y0 - 20 || p.y > MAP.field.y1 + 10) return;
+  if (sd.tool) {
+    let cell = null;
+    for (const cx of COLS(team)) for (const r of MAP.rows) if (Math.abs(p.x - cx) < 38 && Math.abs(p.y - (r + 8)) < 40) cell = [cx, r];
+    if (!cell) { sd.tool = null; if (local) refreshBar(); return; }
+    const k = sd.tool;
+    if (cellBusy(team, cell[0], cell[1] + 28)) { if (local) nope(); return; }
+    if (sd.money < BT[k].cost) { if (local) { nope($(`#bar [data-act="build:${k}"]`)); say('Not enough gold!'); } return; }
+    placeBuilding(k, cell[0], cell[1], team);
+    if (local) { refreshBar(); refreshHud(); }
+    return;
+  }
+  if (!G.M.allowed.includes('flag')) return;
+  const mid = (MAP.home.x + MAP.guard.x) / 2;
+  const attack = G.M.allowed.includes('attack') && (team === 'me' ? p.x > mid + 120 : p.x < mid - 120);
+  setFlag(p.x, p.y + 20, attack, team); sd.flagMoved = true;
+  if (local) {
+    snd('tap');
+    if (G.units.some(u => u.team === team && isCombat(u))) say(pick(['Yes sir!', 'Moving out!', 'Sir, yes sir!', 'On my way!']));
+    refreshBar();
+  }
+}
+document.addEventListener('keydown', e => {
+  if (!G || G.paused) return;
+  const pan = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] }[e.key];
+  if (pan && MAP.name === 'big') { e.preventDefault(); CAM.x += pan[0]; CAM.y += pan[1]; clampCam(); return; }
+  const a = KEYS[e.key.toLowerCase()]; if (!a) return;
+  act(a, $(`#bar [data-act="${a}"], #tray [data-act="${a}"]`));
+});
+$('#homeBtn').onclick = () => {
+  snd('tap');
+  if (!G || G.mode === 'over') { showMenu(); return; }
+  showCard('<h2>Leave the battle?</h2><p>Your base will be lost.</p>', [
+    { t: 'Keep playing ▶', cls: 'green', fn: hideOverlay }, { t: 'Leave 🏠', cls: 'red', fn: showMenu }]);
+};
+$('#spdBtn').onclick = () => { if (!G) return; G.speed = G.speed === 1 ? 2 : 1; $('#spdBtn').classList.toggle('on', G.speed === 2); snd('tap'); };
+$('#voiceBtn').onclick = () => { SAVE.voice = !SAVE.voice; save(); refreshHud(); snd('tap'); if (SAVE.voice) say('Sir, yes sir!', { force: true }); else try { speechSynthesis.cancel(); } catch (e) { /* */ } };
+$('#muteBtn').onclick = () => { SAVE.mute = !SAVE.mute; save(); refreshHud(); snd('tap'); };
+
+function toast(s) { const el = $('#toast'); el.textContent = s; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+function showCard(html, btns) {
+  const o = $('#overlay');
+  o.innerHTML = `<div class="card">${html}<div class="cbtns">${btns.map((b, i) => `<button class="cbtn ${b.cls || ''}" data-i="${i}">${b.t}</button>`).join('')}</div></div>`;
+  o.classList.add('show');
+  if (G) G.paused = true;
+  o.querySelectorAll('.cbtn').forEach(el => el.onclick = () => { snd('tap'); btns[+el.dataset.i].fn(); });
+}
+function hideOverlay() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; if (G) G.paused = false; }
+const img = k => `<img class="ic" src="${ICON[k]}" alt="">`;
+// "who makes what" and "who beats who" pictures used by mission intros
+function chainHtml() {
+  return `<div class="chain">
+    <div>${img('refinery')}<span class="ar">▼</span>${img('harv')}Diggers bring 💰</div>
+    <div>${img('barracks')}<span class="ar">▼</span>${img('robot')}Robots</div>
+    <div>${img('factory')}<span class="ar">▼</span>${img('tank')}Tanks</div>
+    <div>${img('airfield')}<span class="ar">▼</span>${img('plane')}Jets</div></div>`;
+}
+function rpsHtml() {
+  return `<div class="rps"><div>${img('tank')} beats ${img('robotF')}</div><div>${img('robot')} beats ${img('planeF')}</div><div>${img('plane')} beats ${img('tankF')}</div></div>`;
+}
+function showIntro(n) {
+  const M = MISSIONS[n - 1];
+  const body = M.intro ? M.intro() : '';
+  const label = M.kind === 'train' ? `Training ${n}` : `Big Battle ${n - TRAIN_N}`;
+  showCard(`<h2>${M.em} ${label}: ${M.name}</h2>${body}`, [{ t: "Let's go! ▶", cls: 'green', fn: () => { hideOverlay(); say(M.kind === 'train' ? M.steps[0].text : 'Commander, the battle begins!', { force: true, pitch: 1.05 }); } }]);
+}
+function starsHtml(n) { return `<div class="stars">${[0, 1, 2].map(i => i < n ? '★' : '<span class="dim">★</span>').join('')}</div>`; }
+function winCard(st) {
+  const n = G.n, btns = [];
+  if (n < MISSIONS.length) btns.push({ t: 'Next ▶', cls: 'green', fn: () => newGame(n + 1) });
+  btns.push({ t: 'Again 🔁', fn: () => newGame(n, true) });
+  btns.push({ t: '🏠', cls: 'gray', fn: showMenu });
+  const mins = Math.floor(G.t / 60), secs = Math.floor(G.t % 60);
+  const msg = n === MISSIONS.length ? 'You beat the Boss Battle! Supreme Commander Panna! 👑' : G.M.kind === 'train' ? `You did it! ${G.M.tease || ''}` : 'The Grumpy Fort is down!';
+  const stats = G.M.kind === 'battle' ? `<p style="font-size:18px;color:#64748b">Time ${mins}:${String(secs).padStart(2, '0')} · Robots ${G.made.robot} · Tanks ${G.made.tank} · Jets ${G.made.plane}</p>` : '';
+  showCard(`<h2>🎉 ${G.M.kind === 'train' ? 'Great job!' : 'Victory!'}</h2>${starsHtml(st)}<p>${msg}</p>${stats}`, btns);
+}
+function loseCard() {
+  const n = G.n;
+  showCard(`<h2>Oh no! 😮</h2><p>The Grumpy Bots got PANNA HQ.<br>Tip: more Diggers = more gold = bigger army!</p>`, [
+    { t: 'Try again 🔁', cls: 'green', fn: () => newGame(n, true) }, { t: '🏠', cls: 'gray', fn: showMenu }]);
+}
+function unlocked(n) { return n === 1 || SAVE.all || starsOf(MISSIONS[n - 2]) > 0; }
+function showMenu() {
+  G = null; setMap('small'); renderBG(); CAM.x = 0; CAM.y = 0;
+  $('#hud').style.display = 'none'; $('#bar').style.display = 'none'; closeTray();
+  const tile = M => {
+    const ok = unlocked(M.n), s = starsOf(M);
+    const num = M.kind === 'train' ? M.n : M.n - TRAIN_N;
+    return `<button class="tile ${M.kind === 'train' ? 'small' : ''} ${ok ? '' : 'locked'}" data-n="${M.n}" style="background:${M.color};box-shadow:0 7px 0 ${M.shadow}">
+      <div class="em">${ok ? M.em : '🔒'}</div><b>${num}. ${M.name}</b><span>${M.sub}</span>
+      <div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div></button>`;
+  };
+  const trains = MISSIONS.filter(M => M.kind === 'train'), battles = MISSIONS.filter(M => M.kind === 'battle');
+  const tiles = `<div class="sect">🎓 Training — one new thing each time</div><div class="levels train" style="grid-template-columns:repeat(${Math.max(7, trains.length)},1fr)">${trains.map(tile).join('')}</div>
+    <div class="sect">⚔️ Big Battles</div><div class="levels" style="grid-template-columns:repeat(${Math.max(3, battles.length)},1fr)">${battles.map(tile).join('')}</div>`;
+  const o = $('#overlay');
+  o.innerHTML = `<div class="card menu"><h1>Tiny Commander 2</h1><p class="sub">Build your base · Dig for gold 💰 · Protect PANNA HQ!</p>
+    ${tiles}
+    ${SAVE.all ? '' : '<button class="link" id="unlockAll">Grown-ups: unlock all missions</button>'}</div>`;
+  o.classList.add('show');
+  o.querySelectorAll('.tile').forEach(el => el.onclick = () => {
+    const n = +el.dataset.n;
+    if (!unlocked(n)) { snd('nope'); return; }
+    snd('tap'); newGame(n);
+  });
+  const ua = $('#unlockAll'); if (ua) ua.onclick = () => { SAVE.all = true; save(); snd('tap'); showMenu(); };
+}
+
+// ======================= LOOP =======================
+let last = 0, hudT = 0;
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (G && !G.paused) for (let i = 0; i < G.speed; i++) update(dt);
+  draw(dt);
+  hudT += dt;
+  if (hudT > 0.1 && G) { hudT = 0; refreshHud(); refreshBar(); }
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize', resize);
+buildIcons(); resize(); showMenu();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildIcons);
+requestAnimationFrame(frame);
+
+// Debug / tuning hooks: TC.start(n), TC.G(), TC.sim(sec)
+window.TC = {
+  start: n => newGame(n, true), G: () => G, UT, BT, MISSIONS, MAP, CAM,
+  build: (k, ci, ri) => placeBuilding(k, MAP.pcols[ci], MAP.rows[ri]), make: t => queueUnit('me', t),
+  attack: () => act('attack'), home: () => act('home'), act,
+  flag: (x, y) => { setFlag(x, y, false); G.flagMoved = true; }, hint: () => currentHint(), step: () => G.goal,
+  sim: (sec, step = 1 / 30) => { for (let t = 0; t < sec && G && G.mode === 'run'; t += step) update(step); return G && G.mode; },
+};
+</script>
+</body>
+</html>
