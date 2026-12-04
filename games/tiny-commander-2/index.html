@@ -582,7 +582,7 @@ function drawCommand(c, b, t) {
     for (let i = 6; i >= 0; i--) c.lineTo(x + 2 + i * 8, y - 186 + Math.sin(t * 5 + i * 0.8) * 3);
     c.closePath(); c.fill();
     c.fillStyle = '#1d4ed8'; c.font = FONT(18); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('P', x + 26, y - 197 + Math.sin(t * 5 + 2.4) * 3);
+    c.fillText(netBaseName(b, 'P').charAt(0), x + 26, y - 197 + Math.sin(t * 5 + 2.4) * 3);
     c.fillStyle = fl ? '#fff' : '#2563eb'; c.beginPath(); c.arc(x, y - 100, 58, Math.PI, 0); c.fill();
     c.save(); c.translate(x + 40, y - 128); c.rotate(b.ang || 0);
     c.fillStyle = '#1e293b'; rr(c, 0, -6, 32, 12, 5); c.fill(); c.restore();
@@ -597,7 +597,7 @@ function drawCommand(c, b, t) {
       c.beginPath(); c.arc(x, y - 16, 13, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
     } else { c.beginPath(); c.arc(x, y - 34, 15, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
     c.fillStyle = '#fff'; rr(c, x - 58, y + 6, 116, 30, 15); c.fill();
-    c.fillStyle = '#1d4ed8'; c.font = FONT(19); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('PANNA HQ', x, y + 22);
+    c.fillStyle = '#1d4ed8'; c.font = FONT(19); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(netBaseName(b, 'PANNA HQ'), x, y + 22);
     c.fillStyle = '#1e3a8a'; rr(c, x - 20, y + 54, 40, 62, 14); c.fill();
   } else {
     c.strokeStyle = '#475569'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y - 120); c.lineTo(x, y - 175); c.stroke();
@@ -620,7 +620,7 @@ function drawCommand(c, b, t) {
     if (r < 0.6) { c.lineWidth = 3; c.beginPath(); c.moveTo(x + 40, y - 100); c.lineTo(x + 30, y - 80); c.lineTo(x + 44, y - 60); c.stroke(); }
     if (r < 0.3) { c.beginPath(); c.moveTo(x - 50, y + 40); c.lineTo(x - 30, y + 60); c.lineTo(x - 44, y + 90); c.stroke(); }
     c.fillStyle = '#fee2e2'; rr(c, x - 58, y + 12, 116, 28, 14); c.fill();
-    c.fillStyle = '#b91c1c'; c.font = FONT(16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GRUMPY FORT', x, y + 27);
+    c.fillStyle = '#b91c1c'; c.font = FONT(16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(netBaseName(b, 'GRUMPY FORT'), x, y + 27);
     c.fillStyle = '#450a0a'; rr(c, x - 20, y + 56, 40, 58, 14); c.fill();
   }
   c.restore();
@@ -825,8 +825,8 @@ function update(dt) {
   if (G.ai.flagPop) G.ai.flagPop = Math.max(0, G.ai.flagPop - dt);
   if (G.mode === 'run') {
     G.t += dt;
-    G.money += G.M.trickle * dt;
-    G.ai.money += 1 * dt;
+    G.money += G.M.trickle * dt * (G.boost || 1);
+    G.ai.money += (G.vs ? G.M.trickle * (G.ai.boost || 1) : 1) * dt;
     for (const m of G.mines) m.gold = Math.min(m.max, m.gold + MINE_REGROW * dt);
     for (const b of G.builds) if (!b.dead) updBuilding(b, dt);
     for (const u of G.units) if (!u.dead) { if (u.type === 'harv') updHarv(u, dt); else if (u.type === 'eng') updEng(u, dt); else updCombat(u, dt); }
@@ -847,7 +847,7 @@ function updBuilding(b, dt) {
   if (b.built < 1) {
     const bt = BT[b.kind];
     b.built = Math.min(1, b.built + dt / bt.time);
-    if (b.team === 'me') b.hp = Math.min(b.max, b.hp + b.max * 0.7 * dt / bt.time);
+    if (b.team === 'me' || G.vs) b.hp = Math.min(b.max, b.hp + b.max * 0.7 * dt / bt.time);
     if (b.built >= 1) onBuilt(b);
     return;
   }
@@ -858,9 +858,9 @@ function updBuilding(b, dt) {
       b.prog = 0; b.queue.shift();
       const dir = b.team === 'me' ? 1 : -1;
       const u = spawnUnit(b.team, type, b.x + dir * 40, b.y - 4 + (Math.random() * 10 - 5));
-      if (b.team === 'me') {
+      if (b.team === 'me' || G.vs) {
         snd('ready'); text(b.x, b.y - 70, `${UT[type].name}!`, '#fff', 20); sayReady(type);
-        if (G.made[type] !== undefined) G.made[type]++;
+        const mk = SIDE(b.team).made; if (mk && mk[type] !== undefined) mk[type]++;
       }
       if (b.team === 'foe' && G.ai.waveNow) u.wave = true;
     }
@@ -870,10 +870,10 @@ function updBuilding(b, dt) {
   if (b.kind === 'fort') shoot(b, dt, b.x - 29, b.y - 92, HQ_GUN);
 }
 function onBuilt(b) {
-  if (b.team !== 'me') return;
+  if (b.team !== 'me' && !G.vs) return;
   snd('built'); text(b.x, b.y - 80, 'Ready! 🎉', '#fff', 22); poof(b.x, b.y - 30, '#93c5fd', 10);
   say('Construction complete!', { force: true });
-  if (b.kind === 'refinery') { spawnUnit('me', 'harv', b.x + 36, b.y); text(b.x, b.y - 105, 'Free Digger!', '#fde047', 20); }
+  if (b.kind === 'refinery') { spawnUnit(b.team, 'harv', b.x + (b.team === 'me' ? 36 : -36), b.y); text(b.x, b.y - 105, 'Free Digger!', '#fde047', 20); }
 }
 function shoot(b, dt, ox, oy, gun) {
   b.cd -= dt; if (b.cd > 0) return;
@@ -1007,7 +1007,7 @@ function updEng(e, dt) {
   const S = UT.eng, dir = e.team === 'me' ? 1 : -1;
   e.fixing = false;
   if (e.fixT && (e.fixT.dead || e.fixT.hp >= e.fixT.max)) {
-    if (!e.fixT.dead && e.team === 'me') { text(e.fixT.cx, e.fixT.cy - 50, 'All fixed! ✨', '#bbf7d0', 22); say('All fixed!'); }
+    if (!e.fixT.dead && (e.team === 'me' || G.vs)) { text(e.fixT.cx, e.fixT.cy - 50, 'All fixed! ✨', '#bbf7d0', 22); say('All fixed!'); }
     e.fixT = null;
   }
   if (!e.fixT) {
@@ -1016,7 +1016,7 @@ function updEng(e, dt) {
       const load = b => G.units.filter(o => o !== e && o.type === 'eng' && o.fixT === b).length;
       hurt.sort((a, b) => (load(a) - load(b)) * 400 + (a.hp / a.max - b.hp / b.max) * 300 + Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y));
       e.fixT = hurt[0];
-      if (e.team === 'me') say(pick(['Fixing it!', 'I can fix it!', 'Repairing, sir!']));
+      if (e.team === 'me' || G.vs) say(pick(['Fixing it!', 'I can fix it!', 'Repairing, sir!']));
     }
   }
   if (!e.fixT) {
@@ -1031,7 +1031,7 @@ function updEng(e, dt) {
   e.face = -dir;
   if (G.t - (b.lastHit || -99) < 2) return; // can't fix while it's being shot
   e.fixing = true;
-  b.hp = Math.min(b.max, b.hp + S.fix * (e.team === 'me' ? 1 : 0.5) * dt);
+  b.hp = Math.min(b.max, b.hp + S.fix * (e.team === 'me' || G.vs ? 1 : 0.5) * dt);
   if (Math.random() < dt * 6) G.fx.push({ x: b.cx + (Math.random() - 0.5) * 40, y: b.cy + (Math.random() - 0.5) * 30, vx: 0, vy: -40, life: 0.6, max: 0.6, col: '#4ade80', r: 4, star: true, g: 0 });
 }
 function nearest(e, list) {
@@ -1073,8 +1073,9 @@ function hit(t, dmg, mult, byTeam) {
   const [tx, ty] = tp(t);
   if (mult >= 2.5) text(tx, ty - 26, 'SUPER!', '#fde047', 22);
   sparks(tx, ty, '#fff7ae', 3);
-  if (t.team === 'me' && byTeam === 'foe' && (t.ent === 'b' || t.type === 'harv') && G.t - G.lastAlert > 12) {
-    G.lastAlert = G.t; G.alertT = 1.5; snd('alarm'); toast(t.type === 'harv' ? 'Digger under attack!' : 'Base under attack!');
+  const sdT = SIDE(t.team); // in a 2-player game both sides get alerts (netAlert routes the red flash to the right screen)
+  if ((t.team === 'me' || G.vs) && byTeam === otherTeam(t.team) && (t.ent === 'b' || t.type === 'harv') && G.t - (sdT.lastAlert === undefined ? -99 : sdT.lastAlert) > 12) {
+    sdT.lastAlert = G.t; netAlert(t.team, 1.5); snd('alarm'); toast(t.type === 'harv' ? 'Digger under attack!' : 'Base under attack!');
     say(t.type === 'harv' ? 'Our digger is under attack!' : 'Our base is under attack!', { force: true }); ping(t.x, t.y);
   }
   if (t === G.hq) G.shake = 0.15;
@@ -1651,6 +1652,889 @@ function showMenu() {
   });
   const ua = $('#unlockAll'); if (ua) ua.onclick = () => { SAVE.all = true; save(); snd('tap'); showMenu(); };
 }
+
+// ======================= 2-PLAYER NET =======================
+// "Play Together": live 2-player battle on two devices (e.g. a parent's phone vs a child's tablet).
+//  * Host-authoritative. The host runs the real game as 'me' (blue, left). The guest commands 'foe' but does NOT
+//    simulate: it renders snapshots and sends commands (act / place / tap) that the host runs through the normal
+//    functions with team 'foe' (act(a, null, 'foe'), tapWorld(x, y, 'foe'), placeBuilding(kind, x, y, 'foe')).
+//  * The guest sees a MIRRORED world (x' = WW - x, 'me' <-> 'foe', hq <-> fort, face/angles flipped), so its own base
+//    is blue on the LEFT and the normal renderer + UI just work with ME = 'me'. The maps are mirror-symmetric.
+//  * Generic sync: every array on G except fx/texts/pings is an entity list. Each entity's own fields are sent as
+//    deltas (numbers rounded); a field pointing at another entity becomes {$: id} and is resolved on the guest.
+//    New fx particles and floating texts are relayed as they appear. New unit/building types need no changes here;
+//    if a new field needs mirroring, add its name to the MIR_* lists.
+//  * Feedback routing on the host: NET.to says whose screen a snd/say/toast/ping belongs to ('me' host, 'foe' guest,
+//    null both, 'x' nobody). Wrap new per-team update functions with netScope(fn, e => e.team) after merging.
+//  * Transport: PeerJS (WebRTC data channel, free PeerJS cloud signalling, loaded lazily on "Play Together") or a
+//    BroadcastChannel when the URL has ?net=local (two tabs of one browser). Both use netWrap(): send/onMessage/onClose.
+const NET_V = 1;
+const NET_PREFIX = 'tc2-pz-';
+const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+const NET_LOCAL = /[?&]net=local\b/.test(location.search);
+const NET_HZ = 12, NET_TIMEOUT = 8000, NET_CHUNK = 8000;
+const NET_NAMES = [['👧', 'Panna'], ['👨', 'Daddy'], ['👩', 'Mommy'], ['🙂', 'Friend']];
+// mirror rules (host world -> guest view). POS: x' = WW - x. NEG: v' = -v. ANG: a' = PI - a.
+const MIR_POS = new Set(['x', 'cx', 'tx', 'sx', 'ox', 'hx', 'px', 'bx', 'ex', 'x0', 'x1', 'x2']); // + any camelCase key ending in X (homeX, beamX...)
+const MIR_NEG = new Set(['vx', 'dx', 'face', 'dir']);
+const MIR_ANG = new Set(['ang', 'angle', 'rot', 'heading', 'aim']);
+const MIR_TEAM = new Set(['team', 'owner', 'side', 'byTeam', 'by']);
+const MIR_KIND = { hq: 'fort', fort: 'hq' };
+const MIR_COLKEYS = new Set(['col', 'color']);
+const MIR_COL = {};
+[['#3b82f6', '#ef4444'], ['#1e3a8a', '#7f1d1d'], ['#dbeafe', '#fee2e2'], ['#2563eb', '#dc2626'], ['#facc15', '#fb7185'],
+  ['#60a5fa', '#f87171'], ['#93c5fd', '#fca5a5'], ['#1d4ed8', '#b91c1c']].forEach(([a, b]) => { MIR_COL[a] = b; MIR_COL[b] = a; });
+// sync rules: G arrays that are not entity lists; fields the guest animates itself; countdown timers sent as max(0, v)
+const NET_NOSYNC = new Set(['fx', 'texts', 'pings']);
+const NET_LOCALKEYS = new Set(['anim']);
+const NET_CLAMP0 = new Set(['cd', 'rt', 'flash']);
+const NET_WORLD_SFX = new Set(['pew', 'pop', 'boom']);
+const NET_CMD_KEYS = ['money', 'flag', 'attackMode', 'tool', 'made', 'collected', 'flagMoved', 'flagPop', 'boost'];
+const NET = {
+  role: null, tr: null, listener: null, sess: 0, code: '', name: SAVE.netName || 'Panna', peerName: '', boost: null,
+  gid: 0, to: 'me', noRelay: false, evq: [], chunkId: 0, lastRecv: 0, timers: [], pad: '', bytes: 0, myCard: false, sentPause: false,
+  ents: new Map(), lists: {}, cmd: { me: {}, foe: {} }, sent: new Map(), sentLists: {}, sentCmd: { me: {}, foe: {} },
+  snapAt: 0, gap: 1000 / NET_HZ, pend: 0, gp: false, gpCard: false, hostPausedAt: 0,
+};
+// The 2-player battle. Not in MISSIONS (so menus, unlocks and "Next" are untouched); started by netNewGame().
+const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '👨👧', map: 'big', allowed: ALL, start: 300, trickle: 2, foeHp: 1, fortHp: 400,
+  steps: [{ text: 'Knock down the other base!', check: () => false }],
+  setup: () => {
+    G.vs = true; G.ai.money = VS_MISSION.start; G.ai.lastAlert = -99; G.ai.slot = 0;
+    const boost = NET.role === 'guest' ? netSwapTeam(NET.boost) : NET.boost;
+    for (const team of ['me', 'foe']) {
+      const cols = COLS(team), dir = team === 'me' ? 1 : -1;
+      const r = addBuilding(team, 'refinery', cols[2], MAP.rows[2] + 28, true);
+      spawnUnit(team, 'harv', r.x + dir * 36, r.y);
+      addBuilding(team, 'barracks', cols[2], MAP.rows[4] + 28, true);
+      if (boost === team) { SIDE(team).boost = 1.5; const cb = team === 'me' ? G.hq : G.fort; cb.hp = cb.max = Math.round(cb.max * 1.5); }
+    }
+  } };
+
+// ----- small helpers -----
+const netOverlayOn = () => $('#overlay').classList.contains('show');
+const netHosting = () => !!(G && G.vs && G.net === 'host' && NET.role === 'host');
+const netGuest = () => !!(G && G.vs && G.net === 'guest');
+const netSwapTeam = t => t === 'me' ? 'foe' : t === 'foe' ? 'me' : null;
+function netWith(to, fn) { const p = NET.to; NET.to = to; try { return fn(); } finally { NET.to = p; } }
+// wrap a per-team update function so the feedback inside goes to that team's screen: f = netScope(f, e => e.team)
+function netScope(fn, teamOf) { return function (...a) { if (!netHosting()) return fn.apply(this, a); return netWith(teamOf(...a), () => fn.apply(this, a)); }; }
+function netSend(o) { if (NET.tr) NET.tr.send(o); }
+function netEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function netEmoji(name) { const n = NET_NAMES.find(p => p[1] === name); return n ? n[0] : '🙂'; }
+function netCleanName(n) { n = String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 8); return n || 'Friend'; }
+function netNewCode() { return String(1000 + rint(9000)); }
+function netSid() { return Math.random().toString(36).slice(2, 10); }
+function netR(v) { return Math.abs(v) < 10 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; }
+// the red "under attack" screen flash goes to the screen of the team that is hit (called from hit())
+function netAlert(team, sec) { if (team === ME) G.alertT = sec; else if (netHosting()) netEv('alert', sec); }
+// command building labels in a 2-player game: each player's own base shows their name (called from drawCommand)
+function netBaseName(b, def) {
+  if (!G || !G.vs) return def;
+  return (b.team === ME ? NET.name : NET.peerName || 'Friend').toUpperCase().slice(0, 8) + ' HQ';
+}
+function netVsHtml() {
+  const me = SIDE(ME), foe = G ? SIDE(otherTeam(ME)) : {};
+  return `${netEmoji(NET.name)} ${netEsc(NET.name)}${G && me.boost ? ' 💪' : ''} <span>🆚</span> ${netEmoji(NET.peerName)} ${netEsc(NET.peerName)}${G && foe.boost ? ' 💪' : ''}`;
+}
+
+// ======================= NET: TRANSPORT =======================
+// netWrap turns a raw string pipe into { send(obj), onMessage, onClose, close() }. Messages are JSON with non-ASCII
+// escaped (so byte size = length) and split into NET_CHUNK pieces (the WebRTC JSON channel refuses >16 KB messages).
+function netWrap(rawSend, rawClose) {
+  const tr = { onMessage: null, onClose: null, closed: false, parts: {} };
+  tr.send = o => {
+    if (tr.closed) return;
+    let s;
+    try { s = JSON.stringify(o).replace(/[\u0080-￿]/g, c => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4)); } catch (e) { return; }
+    try {
+      NET.bytes += s.length;
+      if (s.length <= NET_CHUNK) { rawSend(s); return; }
+      const id = (++NET.chunkId).toString(36), n = Math.ceil(s.length / NET_CHUNK);
+      for (let i = 0; i < n; i++) rawSend(`~${id}|${i}|${n}|${s.slice(i * NET_CHUNK, (i + 1) * NET_CHUNK)}`);
+    } catch (e) { /* channel is closing */ }
+  };
+  tr.recv = s => {
+    if (tr.closed || typeof s !== 'string') return;
+    NET.lastRecv = Date.now();
+    if (s[0] === '~') {
+      const a = s.indexOf('|'), b = s.indexOf('|', a + 1), c = s.indexOf('|', b + 1);
+      const id = s.slice(1, a), i = +s.slice(a + 1, b), n = +s.slice(b + 1, c);
+      const p = tr.parts[id] || (tr.parts[id] = { got: 0, d: [] });
+      if (p.d[i] === undefined) { p.d[i] = s.slice(c + 1); p.got++; }
+      if (p.got < n) return;
+      delete tr.parts[id]; s = p.d.join('');
+    }
+    let m; try { m = JSON.parse(s); } catch (e) { return; }
+    if (tr.onMessage) try { tr.onMessage(m); } catch (e) { console.error('net message failed', e); }
+  };
+  tr.close = () => { if (tr.closed) return; tr.closed = true; try { rawClose(); } catch (e) { /* ignore */ } };
+  tr.lost = () => { if (tr.closed) return; tr.closed = true; if (tr.onClose) tr.onClose(); };
+  return tr;
+}
+// Host: netListen({ open(code), conn(tr), fail(why) }) -> listener { close() }.  Guest: netConnect(code, { conn, fail }).
+function netListen(cb) { return NET_LOCAL ? netLocalListen(cb) : netPeerListen(cb); }
+function netConnect(code, cb) { return NET_LOCAL ? netLocalConnect(code, cb) : netPeerConnect(code, cb); }
+function netTransportReady() { return NET_LOCAL ? Promise.resolve() : netLoadPeer(); }
+let netPeerLoading = null;
+function netLoadPeer() {
+  if (window.Peer) return Promise.resolve();
+  if (netPeerLoading) return netPeerLoading;
+  netPeerLoading = new Promise((res, rej) => {
+    let i = 0;
+    const next = () => {
+      if (i >= NET_PEERJS.length) { netPeerLoading = null; rej(new Error('peerjs')); return; }
+      const s = document.createElement('script'); s.src = NET_PEERJS[i++]; s.async = true;
+      const to = setTimeout(() => { s.onload = s.onerror = null; next(); }, 10000);
+      s.onload = () => { clearTimeout(to); if (window.Peer) res(); else next(); };
+      s.onerror = () => { clearTimeout(to); s.remove(); next(); };
+      document.head.appendChild(s);
+    };
+    next();
+  });
+  return netPeerLoading;
+}
+function netPeerTr(conn) {
+  const tr = netWrap(s => conn.send(s), () => conn.close());
+  conn.on('data', d => tr.recv(d));
+  conn.on('close', () => tr.lost());
+  conn.on('error', () => tr.lost());
+  return tr;
+}
+function netPeerListen(cb) {
+  let peer = null, dead = false, tries = 0;
+  const attempt = () => {
+    const code = netNewCode();
+    try { peer = new window.Peer(NET_PREFIX + code, { debug: 0 }); } catch (e) { cb.fail('net'); return; }
+    peer.on('open', () => { if (!dead) cb.open(code); });
+    peer.on('connection', conn => {
+      if (dead) return;
+      conn.on('open', () => {
+        if (NET.tr) { try { conn.send(JSON.stringify({ t: 'full' })); } catch (e) { /* */ } setTimeout(() => { try { conn.close(); } catch (e) { /* */ } }, 600); return; }
+        cb.conn(netPeerTr(conn));
+      });
+    });
+    peer.on('error', err => {
+      if (dead) return;
+      if (err && err.type === 'unavailable-id' && tries++ < 6) { try { peer.destroy(); } catch (e) { /* */ } attempt(); return; }
+      if (NET.tr) return; // a signalling hiccup after we are connected: the data channel keeps working
+      cb.fail('net');
+    });
+    // lost the signalling server (the data channel keeps working): re-register so the room stays joinable
+    peer.on('disconnected', () => { if (!dead && !peer.destroyed) setTimeout(() => { if (!dead && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* */ } }, 1000); });
+  };
+  attempt();
+  return { close() { dead = true; try { peer && peer.destroy(); } catch (e) { /* */ } } };
+}
+function netPeerConnect(code, cb) {
+  let done = false, peer = null;
+  const fail = why => { if (done) return; done = true; clearTimeout(to); try { peer && peer.destroy(); } catch (e) { /* */ } cb.fail(why); };
+  const to = setTimeout(() => fail('net'), 15000);
+  try { peer = new window.Peer({ debug: 0 }); } catch (e) { setTimeout(() => fail('net')); return { close() {} }; }
+  peer.on('open', () => {
+    if (done) return;
+    const conn = peer.connect(NET_PREFIX + code, { reliable: true, serialization: 'raw' });
+    conn.on('open', () => { if (done) return; done = true; clearTimeout(to); cb.conn(netPeerTr(conn)); });
+  });
+  peer.on('error', err => { if (err && err.type === 'peer-unavailable') fail('noroom'); else if (!NET.tr) fail('net'); });
+  return { close() { done = true; clearTimeout(to); try { peer.destroy(); } catch (e) { /* */ } } };
+}
+// ?net=local: same protocol over a BroadcastChannel (two tabs / windows of the same browser)
+const NET_BC = 'tc2-net-local';
+function netLocalListen(cb) {
+  let bc; try { bc = new BroadcastChannel(NET_BC); } catch (e) { setTimeout(() => cb.fail('net')); return { close() {} }; }
+  const sid = netSid(), post = o => { try { bc.postMessage(o); } catch (e) { /* closed */ } };
+  let code = null, guest = null, tr = null, dead = false;
+  const tryCode = n => {
+    const c = netNewCode(); let taken = false;
+    const chk = e => { const m = e.data; if (m && m.k === 'taken' && m.room === c) taken = true; };
+    bc.addEventListener('message', chk);
+    post({ k: 'probe', room: c, from: sid });
+    setTimeout(() => {
+      bc.removeEventListener('message', chk);
+      if (dead) return;
+      if (taken && n < 6) { tryCode(n + 1); return; }
+      code = c; cb.open(code);
+    }, 300);
+  };
+  bc.addEventListener('message', e => {
+    const m = e.data;
+    if (dead || !m || !code || m.room !== code || m.from === sid) return;
+    if (m.k === 'probe') post({ k: 'taken', room: code, from: sid });
+    else if (m.k === 'hello') {
+      if (tr && !tr.closed) { post({ k: 'full', room: code, from: sid, to: m.from }); return; }
+      const g = guest = m.from;
+      post({ k: 'welcome', room: code, from: sid, to: g });
+      tr = netWrap(s => post({ k: 'd', room: code, from: sid, to: g, s }), () => post({ k: 'close', room: code, from: sid, to: g }));
+      cb.conn(tr);
+    } else if (tr && m.from === guest && m.to === sid) {
+      if (m.k === 'd') tr.recv(m.s); else if (m.k === 'close') tr.lost();
+    }
+  });
+  tryCode(0);
+  return { close() { dead = true; setTimeout(() => { try { bc.close(); } catch (e) { /* */ } }, 300); } };
+}
+function netLocalConnect(code, cb) {
+  let bc; try { bc = new BroadcastChannel(NET_BC); } catch (e) { setTimeout(() => cb.fail('net')); return { close() {} }; }
+  const sid = netSid(), post = o => { try { bc.postMessage(o); } catch (e) { /* closed */ } };
+  let host = null, tr = null, done = false;
+  const to = setTimeout(() => { if (!host && !done) { done = true; cb.fail('noroom'); } }, 2500);
+  bc.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || m.room !== code || m.to !== sid) return;
+    if (!host && !done && m.k === 'welcome') {
+      host = m.from; done = true; clearTimeout(to);
+      tr = netWrap(s => post({ k: 'd', room: code, from: sid, to: host, s }), () => post({ k: 'close', room: code, from: sid, to: host }));
+      cb.conn(tr);
+    } else if (!host && !done && m.k === 'full') { done = true; clearTimeout(to); cb.fail('full'); }
+    else if (tr && m.from === host) { if (m.k === 'd') tr.recv(m.s); else if (m.k === 'close') tr.lost(); }
+  });
+  post({ k: 'hello', room: code, from: sid });
+  return { close() { done = true; clearTimeout(to); setTimeout(() => { try { bc.close(); } catch (e) { /* */ } }, 300); } };
+}
+
+// ======================= NET: SESSION =======================
+function netAttach(tr) {
+  NET.tr = tr;
+  tr.onMessage = netOnMsg;
+  tr.onClose = () => { if (NET.tr === tr) netOnPeerGone(false); };
+  netStartTimers();
+}
+function netStartTimers() {
+  netStopTimers();
+  NET.lastRecv = Date.now();
+  NET.timers.push(setInterval(() => {
+    if (!NET.tr) return;
+    netSend({ t: 'hb' });
+    if (Date.now() - NET.lastRecv > NET_TIMEOUT) netOnPeerGone(false);
+  }, 1000));
+  if (NET.role === 'host') NET.timers.push(setInterval(netTick, Math.round(1000 / NET_HZ)));
+}
+function netStopTimers() { NET.timers.forEach(clearInterval); NET.timers = []; }
+// close the current friend's connection but keep the room open (host in the lobby)
+function netDropConn() {
+  const tr = NET.tr; NET.tr = null; netStopTimers();
+  if (tr) { tr.onClose = tr.onMessage = null; tr.close(); }
+}
+// leave everything: optional goodbye, close connection + room, forget the role
+function netShutdown(bye) {
+  NET.sess++;
+  const tr = NET.tr, L = NET.listener;
+  if (tr && bye) netSend({ t: 'bye' });
+  netStopTimers();
+  NET.tr = null; NET.listener = null; NET.role = null; NET.gp = false; NET.gpCard = false;
+  if (tr) { tr.onClose = tr.onMessage = null; }
+  // give the goodbye a moment to leave before closing the pipe
+  setTimeout(() => { if (tr) tr.close(); if (L) L.close(); }, tr && bye ? 250 : 0);
+}
+window.addEventListener('pagehide', () => { if (NET.tr) netSend({ t: 'bye' }); });
+function netOnPeerGone(left) {
+  const who = NET.peerName || 'Your friend';
+  if (NET.role === 'host' && NET.listener && !(G && G.vs)) { // still in the lobby: keep the room open for a new friend
+    netDropConn(); netWaiting(NET.code, `${who} left.`); return;
+  }
+  const inGame = !!(G && G.vs);
+  netShutdown(false);
+  if (inGame) { G.mode = 'over'; G.ended = true; }
+  showCard(`<h2>${left ? '👋' : '📡'} ${netEsc(left ? `${who} left the game` : 'Lost connection')}</h2>
+    <p>${inGame ? 'The game stopped. ' : ''}You can play together again from the menu.</p>`, [{ t: '🏠 Menu', cls: 'green', fn: showMenu }]);
+}
+function netOnMsg(m) {
+  if (!m || typeof m.t !== 'string') return;
+  const host = NET.role === 'host';
+  switch (m.t) {
+    case 'hb': return;
+    case 'bye': netOnPeerGone(true); return;
+    case 'hello':
+      if (!host) return;
+      if (m.v !== NET_V) { netSend({ t: 'full', why: 'version' }); return; }
+      NET.peerName = netCleanName(m.name);
+      netSend({ t: 'welcome', v: NET_V, name: NET.name, boost: NET.boost });
+      if (!(G && G.vs)) { snd('goal'); netConnectedHost(); }
+      return;
+    case 'welcome':
+      if (host) return;
+      NET.peerName = netCleanName(m.name); NET.boost = m.boost || null;
+      snd('goal'); netConnectedGuest();
+      return;
+    case 'full': {
+      if (host) return;
+      const code = NET.code; netShutdown(false);
+      netJoinPad('', m.why === 'version' ? 'Please reload the game on both devices.' : `Room ${code} already has two players.`);
+      return;
+    }
+    case 'lobby': if (!host) { NET.boost = m.boost || null; netBoostInfo(); } return;
+    case 'start': if (!host) { NET.gid = m.g; NET.boost = m.boost || null; netBeginGame(); } return;
+    case 's': if (!host) netApply(m); return;
+    case 'end': if (!host && netGuest() && m.g === NET.gid && !G.ended) { G.ended = true; G.mode = 'over'; netEndLocal(m.win === 'foe'); } return;
+    case 'pause': if (host) netOnGuestPause(!!m.on); return;
+    case 'act': case 'tap': case 'place': if (host) netOnCmd(m); return;
+  }
+}
+
+// ======================= NET: LOBBY UI =======================
+function netCard(html, btns) {
+  showCard(html, btns || []);
+  const c = $('#overlay .card'); if (c) c.classList.add('netcard');
+  return $('#overlay');
+}
+function netMenuButton() {
+  const card = $('#overlay .card.menu'); if (!card || $('#netPlay')) return;
+  card.style.position = 'relative';
+  const b = document.createElement('button');
+  b.id = 'netPlay'; b.className = 'tile netplay';
+  b.innerHTML = '<div class="em">👨👧</div><b>Play Together</b><span>2 devices · live!</span>';
+  b.onclick = () => { snd('tap'); netLobby(); };
+  card.appendChild(b);
+}
+function netLobby() {
+  netShutdown(true);
+  const o = netCard(`<h2>👨👧 Play Together</h2><p>Who is playing on <b>this</b> device?</p>
+    <div class="netnames">${NET_NAMES.map(([em, nm]) => `<button class="nbtn ${nm === NET.name ? 'sel' : ''}" data-name="${nm}"><span class="em">${em}</span>${nm}</button>`).join('')}</div>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: showMenu }]);
+  o.querySelectorAll('[data-name]').forEach(el => el.onclick = () => {
+    snd('tap'); NET.name = el.dataset.name; SAVE.netName = NET.name; save(); netChoose();
+  });
+}
+function netChoose() {
+  netShutdown(true);
+  netCard(`<h2>${netEmoji(NET.name)} Hi ${netEsc(NET.name)}!</h2><p>One device makes a room. The other device joins it.</p>
+    <div class="netbig"><button class="nbtn" id="netMake" style="background:#3b82f6"><span class="em">📡</span>Make a room</button>
+    <button class="nbtn" id="netJoin" style="background:#22c55e"><span class="em">🔑</span>Join a room</button></div>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: netLobby }]);
+  $('#netMake').onclick = () => { snd('tap'); netHost(); };
+  $('#netJoin').onclick = () => { snd('tap'); netJoinPad(''); };
+}
+function netFail(msg, retry) {
+  netShutdown(false);
+  netCard(`<h2>📡 Oops!</h2><p>${netEsc(msg)}</p>`, [{ t: 'Try again 🔁', cls: 'green', fn: retry || netChoose }, { t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+}
+async function netHost() {
+  netShutdown(true);
+  NET.role = 'host'; const sess = NET.sess;
+  netCard('<h2>📡 Making a room…</h2><p>Just a moment!</p>', [{ t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+  try { await netTransportReady(); } catch (e) { if (sess === NET.sess) netFail('Could not reach the game helper on the internet. Check Wi-Fi and try again.', netHost); return; }
+  if (sess !== NET.sess) return;
+  NET.listener = netListen({
+    open: code => { if (sess !== NET.sess) return; NET.code = code; netWaiting(code); },
+    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netAttach(tr); },
+    fail: () => { if (sess === NET.sess) netFail('Could not make a room. Check Wi-Fi and try again.', netHost); },
+  });
+}
+function netWaiting(code, note) {
+  netCard(`<h2>📡 Your room number</h2><div class="netcode">${code}</div>
+    <p>On the other device tap <b>👨👧 Play Together</b> → <b>🔑 Join a room</b> and type this number.</p>
+    <p class="netwait">${note ? netEsc(note) + ' ' : ''}Waiting for a friend <span class="netbob">⏳</span></p>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+}
+function netJoinPad(digits, msg) {
+  if (NET.role) netShutdown(true);
+  NET.pad = digits || '';
+  const o = netCard(`<div class="netjoin"><div class="netjoinL"><h2>🔑 Join a room</h2><p>Type the room number</p>
+      <div class="netdigits" id="netPadDigits"></div><p class="netmsg" id="netPadMsg">${netEsc(msg || '')}</p></div>
+    <div class="netpad" id="netPadKeys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'Go'].map(k =>
+      `<button data-k="${k}" class="${k === 'Go' ? 'go' : k === '⌫' ? 'del' : ''}">${k === 'Go' ? 'Go ▶' : k}</button>`).join('')}</div></div>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+  o.querySelectorAll('[data-k]').forEach(el => el.onpointerdown = e => { e.preventDefault(); netPadKey(el.dataset.k); });
+  netPadShow();
+}
+function netPadShow() {
+  const d = $('#netPadDigits'); if (!d) return;
+  d.innerHTML = [0, 1, 2, 3].map(i => `<span class="${i === NET.pad.length ? 'on' : ''}">${NET.pad[i] || ''}</span>`).join('');
+  $('#netPadKeys .go').classList.toggle('ready', NET.pad.length === 4);
+}
+function netPadKey(k) {
+  if (!$('#netPadKeys')) return;
+  if (k === 'Go') { if (NET.pad.length === 4) { snd('tap'); netJoin(NET.pad); } else nope($('#netPadKeys .go')); return; }
+  if (k === '⌫') NET.pad = NET.pad.slice(0, -1); else if (NET.pad.length < 4) NET.pad += k; else { nope(); return; }
+  snd('tap'); netPadShow(); $('#netPadMsg').textContent = '';
+}
+document.addEventListener('keydown', e => {
+  if (G || !$('#netPadKeys')) return;
+  if (/^[0-9]$/.test(e.key)) netPadKey(e.key); else if (e.key === 'Backspace') netPadKey('⌫'); else if (e.key === 'Enter') netPadKey('Go');
+});
+async function netJoin(code) {
+  netShutdown(true);
+  NET.role = 'guest'; NET.code = code; const sess = NET.sess;
+  netCard(`<h2>📡 Connecting…</h2><div class="netcode small">${code}</div><p>Looking for the room <span class="netbob">🔎</span></p>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: () => netJoinPad(code) }]);
+  try { await netTransportReady(); } catch (e) { if (sess === NET.sess) netFail('Could not reach the game helper on the internet. Check Wi-Fi and try again.', () => netJoin(code)); return; }
+  if (sess !== NET.sess) return;
+  NET.listener = netConnect(code, {
+    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netAttach(tr); netSend({ t: 'hello', v: NET_V, name: NET.name }); },
+    fail: why => {
+      if (sess !== NET.sess) return;
+      netShutdown(false);
+      netJoinPad('', why === 'noroom' ? `No room ${code}. Check the number! 🙂` : why === 'full' ? `Room ${code} already has two players.` : 'Could not connect. Try again!');
+    },
+  });
+}
+function netConnectedHost() {
+  const o = netCard(`<h2>Connected! 🎉</h2><div class="netvs">${netVsHtml()}</div>
+    <p>Kid boost 💪 <span class="netsmall">(+50% gold and a stronger HQ for one player)</span></p>
+    <div class="netopts">${[[null, '⚖️ Fair fight'], ['me', '💪 ' + netEsc(NET.name)], ['foe', '💪 ' + netEsc(NET.peerName)]].map(([v, l]) =>
+      `<button class="nopt" data-boost="${v || ''}">${l}</button>`).join('')}</div>`,
+    [{ t: '▶ Start!', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: showMenu }]);
+  const mark = () => o.querySelectorAll('[data-boost]').forEach(el => el.classList.toggle('sel', (el.dataset.boost || null) === NET.boost));
+  o.querySelectorAll('[data-boost]').forEach(el => el.onclick = () => { snd('tap'); NET.boost = el.dataset.boost || null; netSend({ t: 'lobby', boost: NET.boost }); mark(); });
+  mark();
+}
+function netConnectedGuest() {
+  netCard(`<h2>Connected! 🎉</h2><div class="netvs">${netVsHtml()}</div><p id="netBoostInfo"></p>
+    <p class="netwait">Waiting for ${netEsc(NET.peerName)} to start <span class="netbob">⏳</span></p>`, [{ t: '🏠', cls: 'gray', fn: showMenu }]);
+  netBoostInfo();
+}
+function netBoostInfo() {
+  const el = $('#netBoostInfo'); if (!el) return;
+  el.textContent = NET.boost === 'foe' ? '💪 Kid boost for you!' : NET.boost === 'me' ? `💪 Kid boost for ${NET.peerName}` : '⚖️ Fair fight';
+}
+
+// ======================= NET: MATCH =======================
+function netNewGame() {
+  MISSIONS.push(VS_MISSION);
+  try { newGame(MISSIONS.length, true); } finally { MISSIONS.pop(); }
+  G.net = NET.role; G.gid = NET.gid;
+  NET.ents = new Map(); NET.lists = {}; NET.cmd = { me: {}, foe: {} };
+  NET.sent = new Map(); NET.sentLists = {}; NET.sentCmd = { me: {}, foe: {} }; NET.evq = [];
+  NET.snapAt = performance.now(); NET.pend = 0; NET.hostPausedAt = 0; NET.gpCard = false; NET.gp = false; NET.myCard = false; NET.sentPause = false;
+  $('#spdBtn').style.opacity = 0.35;
+}
+function netStartMatch() {
+  if (NET.role !== 'host' || !NET.tr) { showMenu(); return; }
+  NET.gid++;
+  netSend({ t: 'start', g: NET.gid, boost: NET.boost, names: [NET.name, NET.peerName] });
+  netBeginGame();
+}
+function netBeginGame() {
+  netNewGame();
+  const g = G; let n = 3;
+  const step = () => {
+    if (G !== g || G.mode !== 'run') return;
+    if (n > 0) {
+      showCard(`<div class="netvs">${netVsHtml()}</div><div class="netcd">${n}</div><p>Knock down ${netEsc(NET.peerName.toUpperCase())} HQ to win!</p>`, []);
+      snd('tap'); n--; setTimeout(step, 1000); return;
+    }
+    hideOverlay(); snd('attack'); toast('GO! ⚔️');
+    say('Commander, the battle begins!', { force: true, pitch: 1.05 });
+  };
+  step();
+}
+function netShowPausedCard() {
+  NET.gpCard = true;
+  const msg = NET.role === 'host' ? `${netEsc(NET.peerName)} is taking a little break.` : `${netEsc(NET.peerName)} paused the game.`;
+  showCard(`<h2>⏸️ Paused</h2><p>${msg}</p>`, [{ t: 'Leave 🏠', cls: 'gray', fn: showMenu }]);
+}
+// guest: ask the host to pause while my 🏠 card is open or my screen is hidden (tablet asleep, other app)
+function netGuestPauseSync() {
+  if (!netGuest() || !NET.tr) return;
+  const on = !!(NET.myCard || document.hidden) && G.mode === 'run';
+  if (on !== NET.sentPause) { NET.sentPause = on; netSend({ t: 'pause', on }); }
+}
+document.addEventListener('visibilitychange', netGuestPauseSync);
+function netOnGuestPause(on) {
+  NET.gp = on;
+  if (!netHosting() || G.mode !== 'run') return;
+  if (on && !netOverlayOn()) netShowPausedCard();
+  if (!on && NET.gpCard) { NET.gpCard = false; hideOverlay(); }
+}
+// guest commands, already mirrored into host coordinates by the guest. Feedback was played on the guest already.
+function netOnCmd(m) {
+  if (!netHosting() || G.paused || G.mode !== 'run') return;
+  netWith('x', () => {
+    if (m.t === 'act' && typeof m.a === 'string') act(m.a, null, 'foe');
+    else if (m.t === 'tap' && isFinite(m.x) && isFinite(m.y)) { G.ai.tool = null; tapWorld(+m.x, +m.y, 'foe'); }
+    else if (m.t === 'place' && BT[m.kind] && BT[m.kind].cost && isFinite(m.x) && isFinite(m.y)) placeBuilding(m.kind, +m.x, +m.y, 'foe');
+  });
+}
+// host decides the end; each device then shows its own perspective (celebration for the winner only)
+function netEnd(winTeam) {
+  if (!G || G.ended) return;
+  G.ended = true; G.mode = 'over';
+  netSend({ t: 'end', g: NET.gid, win: winTeam });
+  netTick();
+  netEndLocal(winTeam === 'me');
+}
+function netEndLocal(iWon) {
+  const g = G;
+  if (iWon) {
+    NET.noRelay = true; // these effects are for this screen only
+    try {
+      netWith('me', () => {
+        if (G.fort) { const [tx, ty] = tp(G.fort); boom(tx, ty); text(tx, ty - 60, 'KABOOM!', '#fff', 30); }
+        confetti(130); snd('win'); say(`${NET.name} wins!`, { force: true });
+      });
+    } finally { for (const p of G.fx) p._s = 1; for (const t of G.texts) t._s = 1; NET.noRelay = false; }
+  }
+  // the losing side stays calm: no boom, no shake, no sad jingle
+  setTimeout(() => { if (G === g) netEndCard(iWon); }, iWon ? 1800 : 1200);
+}
+function netEndCard(iWon) {
+  const host = NET.role === 'host', winName = iWon ? NET.name : NET.peerName;
+  const btns = host ? [{ t: 'Play again 🔁', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: showMenu }] : [{ t: '🏠', cls: 'gray', fn: showMenu }];
+  const wait = host || !NET.tr ? '' : `<p class="netsmall">${netEsc(NET.peerName)} can start a new game.</p>`;
+  const mins = Math.floor(G.t / 60), secs = Math.floor(G.t % 60);
+  if (iWon) showCard(`<h2>🎉 ${netEsc(winName)} wins!</h2>${starsHtml(3)}<p>You knocked down ${netEsc(NET.peerName.toUpperCase())} HQ!</p>
+    <p class="netsmall">Time ${mins}:${String(secs).padStart(2, '0')}</p>${wait}`, btns);
+  else showCard(`<h2>Good game!</h2><p>${netEsc(winName)} won this time.</p>${wait}`, btns);
+}
+
+// ======================= NET: SNAPSHOTS (host) =======================
+function netId(o) { if (o.id == null) o.id = G.nid = (G.nid || 0) + 1; return o.id; }
+// one value -> wire form: numbers rounded, entity references -> {$: id}, plain objects/arrays copied (depth-limited)
+function netSer(v, ents, depth) {
+  if (v === null) return null;
+  const ty = typeof v;
+  if (ty === 'number') return Number.isFinite(v) ? netR(v) : null;
+  if (ty === 'string' || ty === 'boolean') return v;
+  if (ty !== 'object') return undefined;
+  if (ents.has(v) || v.ent) return { $: netId(v) };
+  if (v === G || v === G.ai || v === G.M || depth > 4 || v instanceof Node) return undefined;
+  if (Array.isArray(v)) return v.map(e => { const s = netSer(e, ents, depth + 1); return s === undefined ? null : s; });
+  const o = {};
+  for (const k in v) { if (k[0] === '_') continue; const s = netSer(v[k], ents, depth + 1); if (s !== undefined) o[k] = s; }
+  return o;
+}
+// changed fields of o since `last` (last keeps what the guest has); null if nothing changed
+function netDiff(o, last, ents) {
+  let ch = null;
+  for (const k in o) {
+    if (k[0] === '_' || k === 'id') continue;
+    let v = o[k];
+    if (typeof v === 'number' && v < 0 && NET_CLAMP0.has(k)) v = 0;
+    const s = netSer(v, ents, 1);
+    if (s === undefined) continue;
+    const cmp = s !== null && typeof s === 'object' ? JSON.stringify(s) : s;
+    if (last[k] === cmp || (NET_LOCALKEYS.has(k) && k in last)) continue;
+    last[k] = cmp; (ch || (ch = {}))[k] = s;
+  }
+  return ch;
+}
+function netCmdKeys() { const ks = new Set(NET_CMD_KEYS); for (const k in G.ai) if (k in G) ks.add(k); return ks; }
+function netNewFx(arr, skip, dry) {
+  let out;
+  for (const p of arr) {
+    if (p._s) continue;
+    if (!dry) p._s = 1;
+    if (skip && skip(p)) continue;
+    const s = netSer(p, new Set(), 1); if (s) (out || (out = [])).push(s);
+  }
+  return out;
+}
+// dry = full snapshot for debugging, without touching what the guest has been sent
+function netSnapshot(dry) {
+  const ents = new Set(), lists = {};
+  const S = dry ? { sent: new Map(), lists: {}, cmd: { me: {}, foe: {} } } : { sent: NET.sent, lists: NET.sentLists, cmd: NET.sentCmd };
+  for (const k of Object.keys(G)) {
+    const arr = G[k];
+    if (!Array.isArray(arr) || NET_NOSYNC.has(k) || arr.some(e => !e || typeof e !== 'object')) continue;
+    lists[k] = arr; for (const e of arr) ents.add(e);
+  }
+  const msg = { t: 's', g: NET.gid, tm: netR(G.t), mode: G.mode, ended: G.ended, paused: !!G.paused || document.hidden, a: {}, c: {}, cm: {} };
+  for (const k in lists) {
+    const ids = lists[k].map(netId), sig = ids.join(',');
+    if (S.lists[k] !== sig) { S.lists[k] = sig; msg.a[k] = ids; }
+  }
+  const live = new Set();
+  for (const e of ents) {
+    const id = netId(e); live.add(id);
+    let last = S.sent.get(id); if (!last) S.sent.set(id, last = {});
+    const ch = netDiff(e, last, ents);
+    if (ch) msg.c[id] = ch;
+  }
+  for (const id of [...S.sent.keys()]) if (!live.has(id)) S.sent.delete(id);
+  const keys = netCmdKeys();
+  for (const team of ['me', 'foe']) {
+    const sd = SIDE(team), o = {};
+    for (const k of keys) if (sd[k] !== undefined && typeof sd[k] !== 'function') o[k] = sd[k];
+    const ch = netDiff(o, S.cmd[team], ents);
+    if (ch) msg.cm[team] = ch;
+  }
+  const fx = netNewFx(G.fx, p => p.conf, dry), tx = netNewFx(G.texts, null, dry);
+  if (fx) msg.fx = fx;
+  if (tx) msg.tx = tx;
+  if (NET.evq.length && !dry) { msg.ev = NET.evq; NET.evq = []; }
+  return msg;
+}
+function netTick() {
+  if (!netHosting() || G.gid !== NET.gid || !NET.tr) return;
+  if (NET.gp && !G.paused && G.mode === 'run') netShowPausedCard(); // the guest is still on its break
+  netSend(netSnapshot());
+}
+// queue a feedback event for the guest's screen (sent with the next snapshot)
+function netEv(...a) {
+  if (NET.noRelay || !netHosting()) return;
+  if (a[0] === 'snd' && NET.evq.some(e => e[0] === 'snd' && e[1] === a[1])) return;
+  NET.evq.push(a); if (NET.evq.length > 80) NET.evq.shift();
+}
+
+// ======================= NET: MIRRORED VIEW (guest) =======================
+function netMir(k, v, WW) {
+  if (v === null) return null;
+  const ty = typeof v;
+  if (ty === 'number') {
+    if (MIR_POS.has(k) || /^[a-z]+X$/.test(k)) return WW - v;
+    if (MIR_NEG.has(k)) return -v;
+    if (MIR_ANG.has(k)) { let a = Math.PI - v; if (a > Math.PI) a -= Math.PI * 2; return a; }
+    return v;
+  }
+  if (ty === 'string') {
+    if (MIR_TEAM.has(k) && (v === 'me' || v === 'foe')) return v === 'me' ? 'foe' : 'me';
+    if (k === 'kind' && MIR_KIND[v]) return MIR_KIND[v];
+    if (MIR_COLKEYS.has(k) && MIR_COL[v]) return MIR_COL[v];
+    return v;
+  }
+  if (ty !== 'object') return v;
+  if (Array.isArray(v)) return v.map(e => netMir(k, e, WW));
+  if ('$' in v) return v;
+  const o = {}; for (const kk in v) o[kk] = netMir(kk, v[kk], WW); return o;
+}
+const netHasRef = v => !!v && typeof v === 'object' && ('$' in v || Object.keys(v).some(k => netHasRef(v[k])));
+function netResolve(v) {
+  if (!v || typeof v !== 'object') return v;
+  if ('$' in v) return NET.ents.get(v.$) || null;
+  if (Array.isArray(v)) return v.map(netResolve);
+  const o = {}; for (const k in v) o[k] = netResolve(v[k]); return o;
+}
+function netApply(m) {
+  if (!netGuest() || m.g !== NET.gid) return;
+  const WW = MAP.WW, now = performance.now();
+  NET.gap = clamp(NET.gap * 0.8 + clamp(now - NET.snapAt, 30, 400) * 0.2, 40, 250); NET.snapAt = now;
+  // positions glide from where they are drawn now to the new value over one snapshot gap
+  for (const e of NET.ents.values()) { if (e._x1 !== undefined) e._x0 = e.x; if (e._y1 !== undefined) e._y0 = e.y; }
+  for (const sid in m.c) {
+    const id = +sid, ch = m.c[sid];
+    let e = NET.ents.get(id); const fresh = !e;
+    if (fresh) { e = { id }; NET.ents.set(id, e); }
+    for (const k in ch) {
+      const v = netMir(k, ch[k], WW);
+      if (netHasRef(v)) { (e._r || (e._r = {}))[k] = v; continue; }
+      if (e._r) delete e._r[k];
+      if ((k === 'x' || k === 'y') && typeof v === 'number') {
+        const k0 = '_' + k + '0', k1 = '_' + k + '1';
+        if (fresh || Math.abs(v - e[k]) > 250) { e[k] = e[k0] = e[k1] = v; } else e[k1] = v;
+        continue;
+      }
+      e[k] = v;
+    }
+  }
+  for (const k in m.a) NET.lists[k] = m.a[k];
+  const keep = new Set();
+  for (const k in NET.lists) { G[k] = NET.lists[k].map(id => NET.ents.get(id)).filter(Boolean); for (const id of NET.lists[k]) keep.add(id); }
+  for (const id of [...NET.ents.keys()]) if (!keep.has(id)) NET.ents.delete(id);
+  for (const e of NET.ents.values()) if (e._r) for (const k in e._r) e[k] = netResolve(e._r[k]);
+  const hq = G.builds.find(b => b.kind === 'hq'), fort = G.builds.find(b => b.kind === 'fort');
+  if (hq) G.hq = hq;
+  if (fort) G.fort = fort;
+  // commander state: my side (view 'me') is the host's 'foe'. The build tool stays local.
+  for (const team of ['me', 'foe']) if (m.cm && m.cm[team]) Object.assign(NET.cmd[team], m.cm[team]);
+  let pend = NET.pend && now < NET.pend;
+  if (pend && NET.cmd.foe.flag) { const f = netMir('flag', NET.cmd.foe.flag, WW); if (Math.abs(f.x - G.flag.x) < 2 && Math.abs(f.y - G.flag.y) < 2) pend = NET.pend = 0; }
+  const put = (sd, raw, mine) => {
+    for (const k in raw) {
+      if (mine && (k === 'tool' || (pend && (k === 'flag' || k === 'attackMode')))) continue;
+      sd[k] = netMir(k, raw[k], WW);
+    }
+  };
+  put(G, NET.cmd.foe, true); put(G.ai, NET.cmd.me, false);
+  G.t = m.tm; G.mode = m.mode; G.ended = m.ended;
+  for (const p of m.fx || []) G.fx.push(netMir('', p, WW));
+  for (const p of m.tx || []) G.texts.push(netMir('', p, WW));
+  for (const e of m.ev || []) netPlayEv(e);
+  // pausing: the host pauses for both (any card on the host); my own cards pause me
+  if (m.paused) { if (!NET.hostPausedAt) NET.hostPausedAt = now; } else NET.hostPausedAt = 0;
+  if (!m.paused && NET.gpCard) { NET.gpCard = false; hideOverlay(); }
+  if (m.paused && !NET.gpCard && !netOverlayOn() && G.mode === 'run' && now - NET.hostPausedAt > 400) netShowPausedCard();
+  G.paused = (!!m.paused && G.mode === 'run') || netOverlayOn();
+}
+function netPlayEv(e) {
+  const [k, a, b] = e;
+  if (k === 'snd') snd(a);
+  else if (k === 'say') say(a, b || {});
+  else if (k === 'toast') toast(a);
+  else if (k === 'ping') ping(MAP.WW - a, b);
+  else if (k === 'alert') G.alertT = Math.max(G.alertT, a);
+  else if (k === 'shake') G.shake = Math.max(G.shake, a);
+}
+// the guest's update(): no simulation, just glide entities toward the last snapshot and animate effects
+function netGuestTick(dt) {
+  G.anim += dt;
+  G.shake = Math.max(0, G.shake - dt); G.alertT = Math.max(0, G.alertT - dt);
+  if (G.flagPop) G.flagPop = Math.max(0, G.flagPop - dt);
+  if (G.ai.flagPop) G.ai.flagPop = Math.max(0, G.ai.flagPop - dt);
+  const k = clamp((performance.now() - NET.snapAt) / NET.gap, 0, 1);
+  for (const e of NET.ents.values()) {
+    if (e._x1 !== undefined) e.x = e._x0 + (e._x1 - e._x0) * k;
+    if (e._y1 !== undefined) e.y = e._y0 + (e._y1 - e._y0) * k;
+    if (typeof e.anim === 'number') e.anim += dt;
+    if (typeof e.flash === 'number') e.flash -= dt;
+  }
+  updFx(dt);
+}
+
+// ======================= NET: HOOKS INTO THE GAME =======================
+// (wrappers only; with no 2-player game running every wrapper passes straight through)
+{
+  const _addBuilding = addBuilding, _spawnUnit = spawnUnit;
+  addBuilding = function (...a) { const b = _addBuilding.apply(this, a); netId(b); return b; };
+  spawnUnit = function (team, ...a) {
+    const u = _spawnUnit.call(this, team, ...a); netId(u);
+    if (G.vs && team === 'foe') u.slot = G.ai.slot = (G.ai.slot || 0) + 1; // foe formation slots like 'me' (not random)
+    return u;
+  };
+  const _update = update;
+  update = function (dt) {
+    if (netGuest()) return netGuestTick(dt);
+    if (!netHosting()) return _update(dt);
+    return netWith(null, () => _update(dt)); // world feedback inside the sim goes to both screens unless scoped
+  };
+  updBuilding = netScope(updBuilding, b => b.team);
+  updEng = netScope(updEng, e => e.team);
+  const _hit = hit;
+  hit = netScope(function (t, ...a) {
+    const hp = t.hp; _hit.call(this, t, ...a);
+    if (netHosting() && t === G.fort && t.hp < hp) netEv('shake', 0.15);
+  }, t => t.team);
+  const _updHarv = updHarv;
+  updHarv = function (h, dt) {
+    if (!netHosting()) return _updHarv(h, dt);
+    const st = h.st;
+    netWith(h.team, () => _updHarv(h, dt));
+    const b = SIDE(h.team).boost;
+    if (b && st === 'dig' && h.st === 'back') h.carry = Math.round(h.carry * b); // kid boost: fuller loads
+    if (h.team === 'foe' && st === 'unload' && h.st === 'find') netWith('foe', () => snd('coin'));
+  };
+  const _boom = boom;
+  boom = function (x, y) { _boom(x, y); netEv('shake', 0.45); };
+  const _kill = kill;
+  kill = function (t) {
+    if (netHosting() && (t === G.hq || t === G.fort)) { t.dead = true; netEnd(t === G.fort ? 'me' : 'foe'); return; }
+    return _kill(t);
+  };
+  const _win = win, _lose = lose;
+  win = function () { if (G && G.vs) { if (netHosting()) netEnd('me'); return; } return _win(); };
+  lose = function () { if (G && G.vs) { if (netHosting()) netEnd('foe'); return; } return _lose(); };
+  // feedback routing (host): NET.to 'me' = host only, 'foe' = guest only, null = both, 'x' = nobody
+  const route = (fn, name, mirrorArgs) => function (...a) {
+    if (!netHosting()) return fn.apply(this, a);
+    const to = name === 'snd' && NET_WORLD_SFX.has(a[0]) ? null : NET.to;
+    if (to === null || to === 'me') fn.apply(this, a);
+    if (to === null || to === 'foe') netEv(name, ...(mirrorArgs ? mirrorArgs(a) : a));
+  };
+  snd = route(snd, 'snd', a => [a[0]]);
+  say = route(say, 'say', a => [String(a[0]), a[1] || {}]);
+  toast = route(toast, 'toast', a => [String(a[0])]);
+  ping = route(ping, 'ping', a => [netR(a[0]), netR(a[1])]);
+  // guest input: commands go to the host (mirrored back to host coordinates); feedback plays here right away
+  const _act = act;
+  act = function (a, el, team = ME) {
+    if (netGuest() && team === ME && typeof a === 'string' && !a.startsWith('build:')) {
+      if (G.paused || G.mode !== 'run') return;
+      netSend({ t: 'act', a });
+    }
+    return _act(a, el, team);
+  };
+  const _queueUnit = queueUnit;
+  queueUnit = function (team, type) { // guest: check only (the host does the real queueing)
+    if (!netGuest()) return _queueUnit(team, type);
+    const sd = SIDE(team), m0 = sd.money, q0 = G.builds.map(b => b.queue ? b.queue.length : 0);
+    const r = _queueUnit(team, type);
+    sd.money = m0; G.builds.forEach((b, i) => { if (b.queue) b.queue.length = q0[i]; });
+    return r;
+  };
+  const _tapWorld = tapWorld;
+  tapWorld = function (x, y, team = ME) {
+    if (netGuest() && team === ME && !SIDE(ME).tool && !G.paused && G.mode === 'run') netSend({ t: 'tap', x: netR(MAP.WW - x), y: netR(y) });
+    return _tapWorld(x, y, team);
+  };
+  const _placeBuilding = placeBuilding;
+  placeBuilding = function (kind, col, row, team = 'me') {
+    if (!(netGuest() && team === ME)) return _placeBuilding(kind, col, row, team);
+    const sd = SIDE(team);
+    if (cellBusy(team, col, row + 28) || !canBuild(kind, team) || sd.money < BT[kind].cost) return false;
+    netSend({ t: 'place', kind, x: netR(MAP.WW - col), y: netR(row) });
+    snd('place'); sd.tool = null;
+    return true;
+  };
+  const _setFlag = setFlag;
+  setFlag = function (x, y, attack, team = 'me') {
+    _setFlag(x, y, attack, team);
+    if (netGuest() && team === ME) NET.pend = performance.now() + 900; // show my new flag until the host confirms it
+  };
+  // HUD: names instead of the mission title; speed is the same for both players
+  const _refreshHud = refreshHud;
+  refreshHud = function () {
+    _refreshHud();
+    if (!G || !G.vs) return;
+    const s = `${netEmoji(NET.name)} ${NET.name}${SIDE(ME).boost ? ' 💪' : ''} 🆚 ${netEmoji(NET.peerName)} ${NET.peerName}${SIDE(otherTeam(ME)).boost ? ' 💪' : ''} · 🎯 Knock down ${NET.peerName.toUpperCase()} HQ!`;
+    const el = $('#goal'); if (el.textContent !== s) el.textContent = s;
+  };
+  const spd0 = $('#spdBtn').onclick;
+  $('#spdBtn').onclick = () => { if (G && G.vs) { snd('nope'); toast('Same speed for both! ⚖️'); return; } spd0(); };
+  const home0 = $('#homeBtn').onclick;
+  $('#homeBtn').onclick = () => {
+    if (!(G && G.vs)) { home0(); return; }
+    snd('tap');
+    if (G.mode === 'over') { showMenu(); return; }
+    NET.myCard = true; netGuestPauseSync();
+    NET.gpCard = false;
+    showCard(`<h2>Leave the game?</h2><p>The battle stops for ${netEsc(NET.peerName)} too.</p>`, [
+      { t: 'Keep playing ▶', cls: 'green', fn: () => { hideOverlay(); NET.myCard = false; netGuestPauseSync(); } },
+      { t: 'Leave 🏠', cls: 'red', fn: showMenu }]);
+  };
+  const _showMenu = showMenu;
+  showMenu = function () {
+    netShutdown(true);
+    $('#spdBtn').style.opacity = '';
+    _showMenu();
+    netMenuButton();
+  };
+}
+{
+  const css = document.createElement('style');
+  css.textContent = `
+.netcard{min-width:640px}
+.netcard h2{font-size:42px}
+.netplay{position:absolute;top:16px;right:20px;background:#8b5cf6;box-shadow:0 7px 0 #6d28d9;padding:8px 16px 8px;gap:0}
+.netplay .em{font-size:40px}.netplay b{font-size:21px}.netplay span{font-size:14px}
+.netnames{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 4px}
+.netbig{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;margin:18px 0 4px}
+.nbtn{font-family:inherit;border:none;border-radius:26px;padding:14px 14px 12px;cursor:pointer;color:#fff;font-size:28px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;background:#8b5cf6;box-shadow:0 7px 0 rgba(0,0,0,.22);min-width:140px}
+.nbtn .em{font-size:66px;line-height:1.1}
+.nbtn:active{transform:translateY(4px);box-shadow:0 3px 0 rgba(0,0,0,.22)}
+.nbtn.sel{outline:6px solid #facc15;outline-offset:3px}
+.netbig .nbtn{font-size:34px;padding:22px 18px 18px}.netbig .nbtn .em{font-size:84px}
+.netcode{font-size:132px;font-weight:700;letter-spacing:24px;padding-left:24px;color:#1e3a8a;line-height:1.05;margin:4px 0 0}
+.netcode.small{font-size:64px;letter-spacing:12px;padding-left:12px}
+.netwait{color:#7c3aed;font-weight:600}
+.netbob{display:inline-block;animation:netbob .7s infinite alternate}
+@keyframes netbob{to{transform:translateY(-7px) rotate(12deg)}}
+.netjoin{display:flex;gap:30px;align-items:center;text-align:center}
+.netjoinL{min-width:360px}
+.netdigits{display:flex;gap:10px;justify-content:center;margin:12px 0 4px}
+.netdigits span{width:74px;height:94px;border-radius:18px;background:#f1f5f9;border:4px solid #cbd5e1;font-size:66px;font-weight:700;color:#1e3a8a;display:flex;align-items:center;justify-content:center}
+.netdigits span.on{border-color:#3b82f6;background:#eff6ff}
+.netpad{display:grid;grid-template-columns:repeat(3,96px);gap:11px}
+.netpad button{font-family:inherit;height:78px;border:none;border-radius:20px;background:#e0e7ff;box-shadow:0 5px 0 #a5b4fc;font-size:42px;font-weight:700;color:#1e3a8a;cursor:pointer}
+.netpad button:active{transform:translateY(3px);box-shadow:0 2px 0 #a5b4fc}
+.netpad .del{background:#fee2e2;box-shadow:0 5px 0 #fca5a5;color:#b91c1c}
+.netpad .go{background:#94a3b8;box-shadow:0 5px 0 #64748b;color:#fff;font-size:28px}
+.netpad .go.ready{background:#22c55e;box-shadow:0 5px 0 #15803d;animation:netglow .7s infinite alternate}
+@keyframes netglow{to{box-shadow:0 5px 0 #15803d,0 0 0 8px rgba(34,197,94,.45)}}
+.netpad button.shake{animation:shake .3s}
+.netmsg{min-height:30px;color:#b45309;font-weight:600}
+.netvs{font-size:40px;font-weight:700;color:#1e293b;margin:6px 0}
+.netvs span{color:#f97316;margin:0 6px}
+.netopts{display:flex;gap:12px;justify-content:center;margin:8px 0 2px}
+.nopt{font-family:inherit;font-size:24px;font-weight:700;border:none;border-radius:18px;padding:12px 18px;cursor:pointer;background:#f1f5f9;color:#334155;box-shadow:0 5px 0 #cbd5e1}
+.nopt.sel{background:#fde68a;box-shadow:0 5px 0 #f59e0b;outline:4px solid #f59e0b}
+.card .netsmall,.netsmall{font-size:17px;color:#64748b}
+.netcd{font-size:200px;font-weight:700;color:#2563eb;line-height:1;text-shadow:0 8px 0 #bfdbfe;margin:4px 0}
+`;
+  document.head.appendChild(css);
+}
+// debug hooks for testing 2-player: TCN.NET, TCN.snapshot(), TCN.host(), TCN.join(code)
+window.TCN = { NET, VS_MISSION, snapshot: () => netSnapshot(true), host: () => netHost(), join: c => netJoin(String(c)), lobby: () => netLobby(),
+  start: () => netStartMatch(), mirror: netMir };
 
 // ======================= LOOP =======================
 let last = 0, hudT = 0;
