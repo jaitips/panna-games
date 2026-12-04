@@ -29,7 +29,8 @@ play-zone/
 │   ├── panna-volcano-quiz/index.html  ← Thai อนุบาล 3 exam quiz, lava timer (own CLAUDE.md inside)
 │   ├── rocket-lab/index.html          ← 3D rocket builder (three.js r149 global build), custom orbital physics
 │   ├── land-the-rocket/index.html     ← Rocket Lab sequel: 2D canvas lander, 5 worlds (pad/ship/volcano/Moon/Mars), touch-follow + keys
-│   └── pop-the-daddy/index.html       ← Minesweeper-style balloon hunt with hot/cold radar (hand-dwell or tap)
+│   ├── pop-the-daddy/index.html       ← Minesweeper-style balloon hunt with hot/cold radar (hand-dwell or tap)
+│   └── tiny-commander-2/index.html    ← kid RTS: gold, base building, drones/lasers, navy; live 2-device VS via PeerJS (host-authoritative, guest view mirrored)
 ├── shared/                 ← shared assets (icons, thumbnails)
 ├── _headers                ← Cloudflare Pages headers for camera permissions
 ├── CLAUDE.md               ← this file
