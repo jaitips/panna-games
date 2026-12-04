@@ -131,13 +131,15 @@ const MAPS = {
     mines: [{ x: 510, y: 168, max: 1200 }, { x: 510, y: 518, max: 1200 }, { x: 600, y: 343, max: 2000 },
       { x: 690, y: 168, max: 1200 }, { x: 690, y: 518, max: 1200 }],
     aiRowOff: 0, myZone: [150, 125, 315, 450], foeZone: [735, 125, 315, 450], valley: [470, 120, 260, 460], waveY: [190, 530] },
-  big: { WW: 2400, WH: 1100, field: { x0: 20, x1: 2380, y0: 125, y1: 1060 },
+  big: { WW: 2400, WH: 1220, field: { x0: 20, x1: 2380, y0: 125, y1: 1195 },
     pcols: [240, 312, 384, 456, 528], ecols: [2160, 2088, 2016, 1944, 1872], rows: [290, 370, 450, 530, 610, 690, 770],
     hq: { x: 110, y: 560 }, fort: { x: 2290, y: 560 }, home: { x: 620, y: 560 }, guard: { x: 1780, y: 560 },
-    mines: [{ x: 645, y: 330, max: 1500 }, { x: 645, y: 800, max: 1500 }, { x: 1000, y: 210, max: 1400 }, { x: 1000, y: 920, max: 1400 },
-      { x: 1200, y: 560, max: 2500 }, { x: 1400, y: 210, max: 1400 }, { x: 1400, y: 920, max: 1400 },
+    mines: [{ x: 645, y: 330, max: 1500 }, { x: 645, y: 800, max: 1500 }, { x: 1000, y: 210, max: 1400 }, { x: 1000, y: 870, max: 1400 },
+      { x: 1200, y: 560, max: 2500 }, { x: 1400, y: 210, max: 1400 }, { x: 1400, y: 870, max: 1400 },
       { x: 1755, y: 330, max: 1500 }, { x: 1755, y: 800, max: 1500 }],
-    aiRowOff: 1, myZone: [190, 250, 370, 580], foeZone: [1840, 250, 370, 580], valley: [620, 150, 1160, 860], waveY: [300, 820] },
+    aiRowOff: 1, myZone: [190, 250, 370, 580], foeZone: [1840, 250, 370, 580], valley: [620, 150, 1160, 760], waveY: [300, 820],
+    // NAVY: sea along the bottom. y = waterline, top..bot = where ships sail, coast = Shipyard/Sea Cannon slots (mirror-symmetric)
+    sea: { y: 965, top: 1005, bot: 1190, coast: { me: [330, 600, 870], foe: [2070, 1800, 1530] } } },
 };
 const MAP = {};
 function setMap(name) { Object.assign(MAP, MAPS[name]); MAP.name = name; }
@@ -194,6 +196,32 @@ VS_BUILD.drone = 1.4;        // raiders: bonus vs buildings (a pack is the best 
 BEATEN_BY.drone = 'robot';   // wave tips/hints: robots shoot drones down
 // extra unit-vs-unit multipliers (attacker -> target), used when BEATS has no opinion
 const VS_UNIT = { robot: { drone: 2.5 }, drone: { harv: 2 } };
+// ----- NAVY config (sea, Shipyard, ships). The logic lives in the NAVY section further down. -----
+// Battleship: slow, tanky, long-range lobbed shells, great vs buildings, can't hit jets or subs.
+// Sub: cheap and fast, torpedoes only hit ships (Sub beats Battleship). Jets beat Subs. Sea Cannon shoots ships only.
+Object.assign(UT, {
+  ship: { hp: 70, spd: 36, dmg: 7, cd: 2.4, rng: 300, seek: 340, cost: 230, time: 8, from: 'dock', name: 'Battleship' },
+  sub:  { hp: 28, spd: 50, dmg: 4, cd: 1.3, rng: 170, seek: 300, cost: 130, time: 5, from: 'dock', name: 'Sub' },
+});
+Object.assign(BT, {
+  dock:  { hp: 140, cost: 200, time: 8, need: 'refinery', name: 'Shipyard' },
+  coast: { hp: 100, cost: 110, time: 5, need: null, name: 'Sea Cannon' },
+});
+BUILD_KINDS.push('dock', 'coast');
+MAKE_TYPES.push('ship', 'sub');
+Object.assign(KEYS, { '7': 'make:ship', '8': 'make:sub', 'd': 'build:dock', 'c': 'build:coast' });
+const COAST_GUN = { rng: 340, dmg: 7, cd: 1.4, only: u => isNaval(u) }; // outranges a Battleship shelling it (300 + radius)
+Object.assign(VS_BUILD, { ship: 2.5 });
+Object.assign(BEATS, { sub: 'ship' });
+Object.assign(BEATEN_BY, { ship: 'sub', sub: 'plane' });
+const NAVY_BEATS = { plane: 'sub' }; // extra "beats" pairs (BEATS only holds one per type)
+// one-screen harbor for the Navy training (bottom 112px are under the button bar, so ships sail in y 494..568)
+MAPS.harbor = { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 568 },
+  pcols: [200, 272, 344, 416], ecols: [1000, 928, 856, 784], rows: [175, 255, 335],
+  hq: { x: 85, y: 300 }, fort: { x: 1115, y: 300 }, home: { x: 470, y: 300 }, guard: { x: 810, y: 300 },
+  mines: [{ x: 510, y: 168, max: 1200 }, { x: 600, y: 330, max: 2000 }, { x: 690, y: 168, max: 1200 }],
+  aiRowOff: 0, myZone: [150, 125, 315, 300], foeZone: [735, 125, 315, 300], valley: [470, 120, 260, 310], waveY: [190, 400],
+  sea: { y: 458, top: 494, bot: 568, coast: { me: [230, 380, 530], foe: [970, 820, 670] } } };
 
 // ======================= MISSIONS =======================
 // Training missions add ONE idea each and show only the buttons they need.
@@ -333,6 +361,45 @@ const MISSIONS = [
       <p>Tip: build a 2nd Gold Bank and more Diggers early!</p>`,
     ai: { start: 150, income: 0.92, first: 110, threshold: 5, inc: 2, smart: 0.9, boss: true, hpMul: 1, extraTowers: 2, extraHarv: 0, drones: 0.25 } },
 ];
+// ----- NAVY missions: 'navy' training right after 'lasers' (Fix It -> Drones & Lasers -> Navy Power), 'seabattle' after 'boss',
+// and navy for the enemy brain -----
+MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'lasers') + 1, 0,
+  { id: 'navy', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Navy Power', em: '⚓', sub: 'Ships at sea', color: '#0ea5e9', shadow: '#0369a1',
+    map: 'harbor', allowed: [...CLASSIC, 'build:dock', 'build:coast', 'make:ship', 'make:sub'], start: 450, trickle: 1, foeHp: 0.7,
+    setup: () => {
+      const r = myB('refinery', 1, 0); myDigger(r); myDigger(r); myB('barracks', 1, 2);
+      for (const [x, y] of [[870, 405], [990, 398], [1105, 410]]) { const t = addBuilding('foe', 'barracks', x, y, true); t.hp = t.max = 40; }
+    },
+    intro: () => `<p>Ahoy! Your base has a <b>beach</b> now! 🌊</p>
+      <div class="row">${img('dock')}<span class="arr">➜</span>${img('ship')}<span class="arr">➜</span>${img('barracksF')}<span style="font-size:40px">💥</span></div>
+      <p>Build a <b>Shipyard</b> on a glowing beach spot and make a <b>Battleship</b>. Ships follow your flag ⭐ on the water!</p>
+      ${navyRpsHtml(true)}`,
+    steps: [
+      { text: 'Build a Shipyard on the beach', btn: 'build:dock', check: g => hasBuilt('me', 'dock') },
+      { text: 'Make a Battleship', btn: 'make:ship', check: g => g.made.ship >= 1 },
+      { text: 'Tap by the Grumpy Tents to sail there', check: g => foeCount(g) === 0, prog: g => `⛺ ${3 - foeCount(g)}/3` },
+      { text: 'Grumpy ships! Make Subs or Sea Cannons', waves: [['ship'], ['ship', 'ship']] },
+    ] });
+MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', sub: 'Ships ahoy!', color: '#0ea5e9', shadow: '#0369a1',
+  allowed: ALL, start: 550, trickle: 2, finalMsg: 'You won the Sea Battle! Admiral Panna! ⚓👑',
+  intro: () => `<p>The Grumpy <b>Navy</b> is here! Their Battleships shoot your beach from the sea. 🌊</p>${navyRpsHtml(true)}
+    <p>Build a <b>Shipyard</b> for Subs, or <b>Sea Cannons</b> on the beach. Robots and Tanks can't swim! Then knock down the Grumpy Fort.</p>`,
+  setup: () => {
+    const S = MAP.sea;
+    addBuilding('foe', 'dock', S.coast.foe[0], coastY(), true); addBuilding('foe', 'coast', S.coast.foe[1], coastY(), true);
+    spawnUnit('foe', 'ship', MAP.guard.x, S.top + 20); spawnUnit('foe', 'sub', MAP.guard.x + 90, S.top + 70);
+  },
+  ai: { start: 200, income: 0.92, first: 150, threshold: 5, inc: 2, smart: 0.8, boss: true, hpMul: 1, extraTowers: 1, extraHarv: 0,
+    navy: { dock: 0, ships: 5, subs: 3, cannons: 2, gap: 28, raid: 2, escort: 1, firstRaid: 110, raidGap: 65 } } });
+{
+  const byId = id => MISSIONS.find(M => M.id === id);
+  byId('lasers').tease = 'Next: ships and the sea! ⚓';
+  byId('boss').finalMsg = 'You beat the Boss Battle! Supreme Commander Panna! 👑';
+  // the enemy brain builds a Shipyard after a while and sends Battleships at your beach ('goldbase' stays navy-free)
+  byId('goldrush').ai.navy = { dock: 150, ships: 2, subs: 2, cannons: 1, gap: 50, raid: 2, escort: 0, firstRaid: 270, raidGap: 110 };
+  byId('boss').ai.navy = { dock: 110, ships: 3, subs: 3, cannons: 2, gap: 40, raid: 2, escort: 0, firstRaid: 220, raidGap: 90 };
+  for (const id of ['goldrush', 'boss']) { const M = byId(id), intro = M.intro; M.intro = () => intro() + navyTipHtml(); }
+}
 for (const M of MISSIONS) if (M.kind === 'battle') { M.steps = [{ text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead }]; M.map = M.map || 'big'; M.fortHp = M.fortHp || 300; }
 // n = 1-based position in the list (used for menus, "next", unlocks). Saves are keyed by the stable id.
 MISSIONS.forEach((M, i) => { M.n = i + 1; });
@@ -521,7 +588,7 @@ function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow) {
     c.fillStyle = light; ell(c, 29, 0, 3, 12 * Math.abs(Math.sin(t * 25)) + 2); c.fill();
     eye(c, 13, -3, 5.5, 0.6);
     if (!me) brow(c, 13, -10, 5, 1);
-  }
+  } else if (type === 'ship' || type === 'sub') drawShipSprite(c, type, team, t, flash, 1);
   c.restore();
 }
 function drawTruck(c, x, y, s, dir, carry, team, flash) {
@@ -594,7 +661,7 @@ function drawBuildingSprite(c, kind, team, x, y, s, flash, t) {
     eye(c, 17, -40, 4.5, lx); eye(c, 27, -40, 4.5, lx);
     c.save(); c.translate(22, -72); c.rotate(t * 3); c.strokeStyle = '#475569'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke(); c.restore();
-  }
+  } else if (kind === 'dock') drawDockSprite(c, col, dark, light, flash > 0, t, lx);
   c.restore();
 }
 function drawCommand(c, b, t) {
@@ -698,6 +765,7 @@ function buildIcons() {
   for (const k of ['refinery', 'barracks', 'factory', 'airfield']) ICON[k] = makeIcon(c => drawBuildingSprite(c, k, 'me', 50, 72, 0.95, 0, 0));
   ICON.gold = makeIcon(c => drawMine(c, { x: 50, y: 50, gold: 1, max: 1 }, 0));
   buildIconsDL();
+  buildNavyIcons();
 }
 
 // ======================= LAYOUT =======================
@@ -739,6 +807,7 @@ function renderBG() {
       c.fillStyle = '#22c55e'; circ(c, x - 7, y, 8); c.fill(); circ(c, x + 7, y, 8); c.fill(); circ(c, x, y - 6, 9); c.fill();
     }
   }
+  if (MAP.sea) drawSeaBG(c, WW, WH);
 }
 // ----- camera (only moves on the big map) -----
 const CAM = { x: 0, y: 0 };
@@ -779,6 +848,7 @@ function newGame(n, skipIntro) {
     addBuilding('foe', 'barracks', MAP.ecols[2], MAP.rows[3 + MAP.aiRowOff] + 28, true);
     spawnUnit('foe', 'harv', r1.x - 30, r1.y);
   }
+  navyInit();
   if (M.setup) M.setup();
   CAM.x = 0; CAM.y = 0; if (MAP.name === 'big') lookAtPt(MAP.hq.x + 420, MAP.hq.y);
   G.pings = [];
@@ -803,6 +873,7 @@ function spawnUnit(team, type, x, y) {
     face: team === 'me' ? 1 : -1, tgt: null, slot: team === 'me' ? G.slot++ : rint(30), wave: false,
     st: 'find', carry: 0, mine: null, t: 0 };
   G.units.push(u);
+  if (isNaval(u)) shipSpawn(u);
   return u;
 }
 // Per-team commander state. 'me' fields live on G (money, flag, attackMode, tool, made, collected),
@@ -821,6 +892,7 @@ function canMake(type, team = 'me') { return hasBuilt(team, UT[type].from); }
 // col = an x from COLS(team), row = a y from MAP.rows
 function placeBuilding(kind, col, row, team = 'me') {
   const x = col, y = row + 28, sd = SIDE(team);
+  if (!cellOk(team, kind, col, row)) return false;
   if (cellBusy(team, x, y)) return false;
   if (!canBuild(kind, team) || sd.money < BT[kind].cost) return false;
   sd.money -= BT[kind].cost;
@@ -864,9 +936,9 @@ function update(dt) {
     G.ai.money += 1 * dt;
     for (const m of G.mines) m.gold = Math.min(m.max, m.gold + MINE_REGROW * dt);
     for (const b of G.builds) if (!b.dead) updBuilding(b, dt);
-    for (const u of G.units) if (!u.dead) { if (u.type === 'harv') updHarv(u, dt); else if (u.type === 'eng') updEng(u, dt); else updCombat(u, dt); }
+    for (const u of G.units) if (!u.dead) { if (u.type === 'harv') updHarv(u, dt); else if (u.type === 'eng') updEng(u, dt); else if (isNaval(u)) updShip(u, dt); else updCombat(u, dt); }
     separate();
-    for (const u of G.units) { u.x = clamp(u.x, MAP.field.x0, MAP.field.x1); u.y = clamp(u.y, MAP.field.y0, MAP.field.y1); }
+    for (const u of G.units) clampUnit(u);
     for (const bl of G.bullets) updBullet(bl, dt);
     G.units = G.units.filter(alive);
     G.builds = G.builds.filter(b => !b.dead || b === G.hq || (G.fort && b === G.fort));
@@ -905,6 +977,7 @@ function updBuilding(b, dt) {
   if (b.kind === 'tower') shoot(b, dt, b.cx, b.cy - 36, TOWER_GUN);
   if (b.kind === 'hq') shoot(b, dt, b.x + 29, b.y - 92, HQ_GUN);
   if (b.kind === 'fort') shoot(b, dt, b.x - 29, b.y - 92, HQ_GUN);
+  if (b.kind === 'coast') shoot(b, dt, b.x, b.y - 40, COAST_GUN);
 }
 function onBuilt(b) {
   if (b.team !== 'me') return;
@@ -917,6 +990,7 @@ function shoot(b, dt, ox, oy, gun) {
   let best = null, bd = gun.rng;
   for (const u of G.units) {
     if (u.team === b.team || u.dead) continue;
+    if (gun.only && !gun.only(u)) continue;
     const d = Math.hypot(u.x - ox, u.y - 20 - oy);
     if (d < bd) { bd = d; best = u; }
   }
@@ -936,6 +1010,7 @@ function findTarget(u, aggro) {
   let best = null, bs = 1e9;
   for (const v of G.units) {
     if (v.dead || v.team === u.team) continue;
+    if (isNaval(v) && !isAir(u)) continue; // robots, tanks and the boss can't swim
     const d = Math.hypot(v.x - u.x, v.y - u.y) - radius(v);
     if (d > aggro) continue;
     const s = d - (v.type === 'harv' ? 0 : 40);
@@ -990,6 +1065,7 @@ function attack(u, t) {
   let mult = 1;
   if (t.ent === 'b') mult = VS_BUILD[u.type] || 1;
   else if (BEATS[u.type] === t.type) mult = 2.5;
+  else if (NAVY_BEATS[u.type] === t.type) mult = 2.5;
   else if (BEATS[t.type] === u.type) mult = 0.5;
   else if (VS_UNIT[u.type] && VS_UNIT[u.type][t.type]) mult = VS_UNIT[u.type][t.type];
   const yOff = isAir(u) ? airY(u) : u.type === 'boss' ? 50 : 20;
@@ -1084,14 +1160,14 @@ function separate() {
     const a = us[i]; if (a.dead || a.type === 'harv' || a.type === 'eng') continue;
     for (let j = i + 1; j < us.length; j++) {
       const b = us[j]; if (b.dead || b.type === 'harv' || b.type === 'eng') continue;
-      if (isAir(a) !== isAir(b)) continue;
+      if (moveLayer(a) !== moveLayer(b)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
-      const min = (a.type === 'boss' || b.type === 'boss') ? 40 : 22;
+      const min = (a.type === 'boss' || b.type === 'boss') ? 40 : isNaval(a) ? 56 : 22;
       if (d >= min) continue;
       const push = (min - d) * 0.5, nx = dx / d, ny = dy / d;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
     }
-    a.x = clamp(a.x, MAP.field.x0, MAP.field.x1); a.y = clamp(a.y, MAP.field.y0, MAP.field.y1);
+    clampUnit(a);
   }
 }
 function fire(x, y, t, dmg, col, r, mult, team) {
@@ -1099,6 +1175,8 @@ function fire(x, y, t, dmg, col, r, mult, team) {
   snd('pew');
 }
 function updBullet(b, dt) {
+  if (b.shell) { updShell(b, dt); return; }
+  if (b.torp) { updTorp(b, dt); return; }
   if (b.t.dead) { b.done = true; return; }
   const [tx, ty] = tp(b.t);
   const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy), step = b.spd * dt;
@@ -1126,6 +1204,7 @@ function kill(t) {
   if (t === G.hq) { boom(tx, ty); lose(); return; }
   if (t === G.fort) { boom(tx, ty); win(); return; }
   if (dullDeathDL(t, tx, ty)) return;
+  if (navyKill(t)) return;
   if (t.ent === 'b') { boom(tx, ty); text(tx, ty - 50, 'KABOOM!', '#fff', 26); return; }
   poof(tx, ty, t.team === 'me' ? '#60a5fa' : '#f87171', 12);
   text(tx, ty - 26, pick(SILLY), '#fff', 22);
@@ -1136,7 +1215,7 @@ function kill(t) {
 // ======================= ENEMY BRAIN =======================
 function aiThink() {
   const A = G.AI, ai = G.ai;
-  const myArmy = G.units.filter(u => u.team === 'foe' && isCombat(u) && !u.wave);
+  const myArmy = G.units.filter(u => u.team === 'foe' && isCombat(u) && !u.wave && !isNaval(u));
   const harvs = G.units.filter(u => u.team === 'foe' && u.type === 'harv').length + queuedOf('foe', 'harv');
   const refs = teamBuildings('foe', 'refinery').length;
   ai.waveNow = false;
@@ -1158,7 +1237,8 @@ function aiThink() {
     else saving = myArmy.length >= 2;
   }
   // 3. army
-  if (!saving) {
+  const navyBusy = aiNavy(saving);
+  if (!saving && !navyBusy) {
     const types = ['robot', 'tank', 'plane'].filter(t => hasBuilt('foe', UT[t].from));
     if (types.length) {
       let type = pick(types);
@@ -1210,7 +1290,7 @@ function runWaves(st, dt) {
     G.waveT = Math.max(G.waveT, 7);
     const c = BEATEN_BY[G.waveType];
     const tip = st.waves.length > 1 && G.M.allowed.includes('make:' + c) ? ` Make ${UT[c].name}s!` : '';
-    toast(`Next: ${w.length} ${WAVE_NAMES[G.waveType]}!${tip}`);
+    toast(`Next: ${w.length} ${w.length > 1 ? WAVE_NAMES[G.waveType] : UT[G.waveType].name}!${tip}`);
   }
   G.waveT -= dt;
   if (G.waveT > 0) return false;
@@ -1498,6 +1578,466 @@ function dlHtml() {
   return `<div class="rps"><div>Grumpy ${img('droneF')} raid!</div><div>${img('robot')} beats ${img('droneF')}</div><div>${img('laser')} zaps ${img('planeF')}${img('droneF')}</div></div>`;
 }
 
+// ======================= NAVY =======================
+// Sea along the bottom of the big map (and the one-screen 'harbor'). Shipyards + Sea Cannons stand in coast slots,
+// Battleships (lobbed shells) and Subs (torpedoes) only move on water. Everything is team-agnostic (SIDE(team)).
+// isAir() lives in the DRONES & LASERS section (any UT entry with air: true).
+function isNaval(u) { return u.type === 'ship' || u.type === 'sub'; }
+function moveLayer(u) { return isAir(u) ? 'air' : isNaval(u) ? 'sea' : 'land'; }
+const coastY = () => MAP.sea.y - 16; // y of a building in a coast slot (its pier reaches into the water)
+const landY1 = () => MAP.sea ? MAP.sea.y - 6 : MAP.field.y1; // lowest y a ground unit may stand (the wet sand)
+// keep each unit in its world: jets anywhere, ships on the water, everyone else on land
+function clampUnit(u) {
+  const F = MAP.field, S = MAP.sea;
+  u.x = clamp(u.x, F.x0, F.x1);
+  if (!S || isAir(u)) u.y = clamp(u.y, F.y0, F.y1);
+  else if (isNaval(u)) { u.x = clamp(u.x, F.x0 + 30, F.x1 - 30); u.y = clamp(u.y, S.top, S.bot); }
+  else u.y = clamp(u.y, F.y0, landY1());
+}
+// Build cells for a building kind, as [x, row] (the building stands at row + 28):
+// Shipyards only in the coast slots, Sea Cannons in the coast slots or the bottom grid row, everything else on the grid.
+function buildCells(team, kind) {
+  if (kind === 'dock' || kind === 'coast') {
+    if (!MAP.sea) return [];
+    const coast = MAP.sea.coast[team].map(x => [x, coastY() - 28]);
+    return kind === 'dock' ? coast : [...coast, ...COLS(team).map(x => [x, MAP.rows[MAP.rows.length - 1]])];
+  }
+  const cells = [];
+  for (const x of COLS(team)) for (const r of MAP.rows) cells.push([x, r]);
+  return cells;
+}
+function cellOk(team, kind, col, row) { return buildCells(team, kind).some(([x, r]) => x === col && r === row); }
+// picking a Shipyard / Sea Cannon on the big map scrolls down so its beach spots are on screen
+function navyLook(team, kind) {
+  if (MAP.name !== 'big' || (kind !== 'dock' && kind !== 'coast')) return;
+  const cells = buildCells(team, kind);
+  if (!cells.length || cells.every(([x, r]) => inView(x, r + 8, -30))) return;
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1] + 8);
+  lookAtPt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 + 20);
+}
+function navyInit() {
+  for (const sd of [G, G.ai]) if (sd.made) { sd.made.ship = sd.made.ship || 0; sd.made.sub = sd.made.sub || 0; }
+  G.sinks = [];
+}
+function shipSpawn(u) { // a new ship appears on the water at the end of the Shipyard pier
+  u.surf = 0; u.mv = 0;
+  if (!MAP.sea) return;
+  if (u.y < MAP.sea.top) u.y = MAP.sea.top + rint(14);
+  clampUnit(u);
+}
+// Where a ship sails: its team flag projected onto the water (in a 3x3 formation). Enemy raids hunt along the coast.
+function shipOrderPoint(u) {
+  const S = MAP.sea, dir = u.team === 'me' ? 1 : -1;
+  const f = (u.team === 'me' || G.vs) ? SIDE(u.team).flag : u.wave ? raidPoint(u) : MAP.guard;
+  const k = u.slot % 9, col = Math.floor(k / 3), row = k % 3, onWater = f.y > S.top;
+  const x = f.x - dir * col * 80, y = onWater ? f.y + (row - 1) * 46 : S.top + 8 + row * 46;
+  return [clamp(x, MAP.field.x0 + 40, MAP.field.x1 - 40), clamp(y, S.top, S.bot)];
+}
+// enemy raid: sail toward the nearest thing it can reach from the water (re-picked every 2 s), else PANNA HQ's beach
+function raidPoint(u) {
+  if (!u.hunt || u.hunt.dead || G.t > (u.huntT || 0)) {
+    const S = MAP.sea, rng = UT[u.type].rng;
+    let bd = 1e9; u.hunt = null; u.huntT = G.t + 2;
+    const look = v => {
+      if (v.dead || v.team === u.team || !shipCanHit(u, v)) return;
+      const [tx, ty] = tp(v);
+      if (Math.abs(ty - clamp(ty, S.top, S.bot)) - radius(v) > rng - 30) return;
+      const d = Math.abs(tx - u.x); if (d < bd) { bd = d; u.hunt = v; }
+    };
+    for (const v of G.units) look(v);
+    if (u.type === 'ship') for (const b of G.builds) look(b);
+  }
+  return u.hunt ? { x: tp(u.hunt)[0], y: 0 } : { x: G.hq.x + 200, y: 0 };
+}
+// Battleships shell buildings, ground units and battleships (never jets or subs). Subs only torpedo ships.
+function shipCanHit(u, v) {
+  if (v.ent === 'b') return u.type === 'ship';
+  if (isAir(v)) return false;
+  return u.type === 'sub' ? isNaval(v) : v.type !== 'sub';
+}
+function shipDist(u, v) { const [tx, ty] = tp(v); return Math.hypot(tx - u.x, ty - u.y) - radius(v); }
+function shipFindTarget(u) {
+  const S = UT[u.type], sea = MAP.sea;
+  let best = null, bs = 1e9;
+  const look = (v, bonus) => {
+    if (v.dead || v.team === u.team || !shipCanHit(u, v)) return;
+    const [tx, ty] = tp(v);
+    if (Math.abs(ty - clamp(ty, sea.top, sea.bot)) - radius(v) > S.rng - 10) return; // too far inland to ever reach
+    const d = shipDist(u, v);
+    if (d > S.seek || d + bonus >= bs) return;
+    bs = d + bonus; best = v;
+  };
+  for (const v of G.units) look(v, isNaval(v) ? -60 : v.type === 'harv' ? -10 : 0);
+  if (u.type === 'ship') for (const b of G.builds) look(b, -20);
+  return best;
+}
+function updShip(u, dt) {
+  const S = UT[u.type], sea = MAP.sea;
+  if (!sea) return;
+  const px = u.x, py = u.y;
+  u.cd -= dt; u.rt -= dt; u.recoil = Math.max(0, (u.recoil || 0) - dt);
+  const raid = u.team === 'foe' && !G.vs && u.wave;
+  const [ox, oy] = shipOrderPoint(u);
+  const leashed = !raid && Math.hypot(ox - u.x, oy - u.y) > 520;
+  if (u.tgt && (u.tgt.dead || leashed || shipDist(u, u.tgt) > S.seek * 1.4)) u.tgt = null;
+  if (u.rt <= 0 && !leashed) { u.rt = 0.35 + Math.random() * 0.2; const n = shipFindTarget(u); if (n) u.tgt = n; }
+  let firing = false;
+  if (u.tgt) {
+    const [tx, ty] = tp(u.tgt);
+    if (shipDist(u, u.tgt) > S.rng) moveTo(u, tx, clamp(ty, sea.top, sea.bot), S.spd, dt, 2); // sail to the nearest water
+    else {
+      firing = true;
+      if (Math.abs(tx - u.x) > 2) u.face = tx > u.x ? 1 : -1;
+      if (u.cd <= 0 && (u.type === 'ship' || u.surf > 0.6)) { if (u.type === 'ship') fireShell(u, u.tgt); else fireTorp(u, u.tgt); u.cd = S.cd; }
+    }
+  } else moveTo(u, ox, oy, S.spd, dt);
+  if (u.type === 'sub') u.surf = clamp((u.surf || 0) + (firing ? 3 : -1.2) * dt, 0, 1); // subs surface to shoot
+  u.mv = Math.hypot(u.x - px, u.y - py) / Math.max(dt, 1e-3);
+}
+// Battleship shell: lobbed in an arc, lands with a splash that also hurts nearby enemy ground units and buildings
+function fireShell(u, t) {
+  const ox = u.x + u.face * 54, oy = u.y - 31, [tx, ty] = tp(t), d = Math.hypot(tx - ox, ty - oy);
+  G.bullets.push({ shell: true, x: ox, y: oy, sx: ox, sy: oy, tx, ty, gy: oy, k: 0, T: 0.8 + d / 500, h: 40 + d * 0.3, t,
+    dmg: UT[u.type].dmg, team: u.team, r: 6, col: u.team === 'me' ? '#1e3a8a' : '#7f1d1d' });
+  u.recoil = 0.25;
+  for (let i = 0; i < 3; i++) G.fx.push({ x: ox, y: oy, vx: u.face * (20 + Math.random() * 30), vy: -20 - Math.random() * 20, life: 0.5, max: 0.5, col: '#e2e8f0', r: 4 + Math.random() * 3, g: 0 });
+  navySnd('thump');
+}
+function updShell(b, dt) {
+  b.k += dt / b.T;
+  if (!b.t.dead && b.k < 0.7) { const [tx, ty] = tp(b.t); b.tx = tx; b.ty = ty; }
+  if (b.k >= 1) { b.done = true; shellLand(b); return; }
+  b.x = b.sx + (b.tx - b.sx) * b.k; b.gy = b.sy + (b.ty - b.sy) * b.k; b.y = b.gy - Math.sin(b.k * Math.PI) * b.h;
+}
+function shellLand(b) {
+  const x = b.tx, y = b.ty, R = 38, fun = b.team === ME;
+  const dmgTo = v => b.dmg * (v.ent === 'b' ? VS_BUILD.ship : 1);
+  if (!b.t.dead) { const [vx, vy] = tp(b.t); if (Math.hypot(vx - x, vy - y) < R + radius(b.t)) navyHit(b.t, dmgTo(b.t), b.t.ent === 'b' ? VS_BUILD.ship : 1, b.team); }
+  for (const v of G.units) {
+    if (v === b.t || v.dead || v.team === b.team || isAir(v) || v.type === 'sub') continue;
+    const [vx, vy] = tp(v); if (Math.hypot(vx - x, vy - y) < R) navyHit(v, dmgTo(v) * 0.5, 1, b.team);
+  }
+  for (const v of G.builds) {
+    if (v === b.t || v.dead || v.team === b.team) continue;
+    const [vx, vy] = tp(v); if (Math.hypot(vx - x, vy - y) < R + v.r * 0.5) navyHit(v, dmgTo(v) * 0.5, 1, b.team);
+  }
+  // our shells get a fun splash/boom; enemy shells landing on our side get a dull grey puff
+  if (MAP.sea && y > MAP.sea.y) { waterSplash(x, y, fun); if (fun) navySnd('splash'); }
+  else if (fun) { poof(x, y, '#fb923c', 8); poof(x, y, '#fde047', 5); navySnd('shellboom'); }
+  else dullPuff(x, y);
+}
+// Sub torpedo: runs along the water, homes in on a ship
+function fireTorp(u, t) {
+  const mult = BEATS[u.type] === t.type ? 2.5 : 1;
+  G.bullets.push({ torp: true, x: u.x + u.face * 26, y: u.y - 2, t, dmg: UT[u.type].dmg * mult, mult, team: u.team, spd: 230, r: 4, col: '#475569', ang: u.face > 0 ? 0 : Math.PI });
+  navySnd('torp');
+}
+function updTorp(b, dt) {
+  if (b.t.dead) { b.done = true; return; }
+  const tx = b.t.x, ty = b.t.y - 3, dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy), step = b.spd * dt;
+  b.ang = Math.atan2(dy, dx);
+  if (d <= step + 12) { b.done = true; navyHit(b.t, b.dmg, b.mult, b.team); waterSplash(b.t.x, b.t.y - 6, b.team === ME); return; }
+  b.x += dx / d * step; b.y += dy / d * step;
+}
+// no "SUPER!" pop when it's our own stuff getting hit
+function navyHit(t, dmg, mult, byTeam) { hit(t, dmg, t.team === ME ? 1 : mult, byTeam); }
+function waterSplash(x, y, big) {
+  for (let i = 0, n = big ? 12 : 5; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6, s = (big ? 90 : 50) + Math.random() * 90;
+    G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.55, max: 0.55, col: i % 3 ? '#e0f2fe' : '#7dd3fc', r: big ? 4 + Math.random() * 3 : 3, g: 420 });
+  }
+}
+function dullPuff(x, y) { for (let i = 0; i < 4; i++) G.fx.push({ x: x + (Math.random() - 0.5) * 16, y, vx: (Math.random() - 0.5) * 20, vy: -18, life: 0.5, max: 0.5, col: '#9ca3af', r: 5, g: 0 }); }
+// ships sink, navy buildings blow up. Our own losses stay quiet and grey ("failure must be boring").
+function navyKill(t) {
+  const unit = t.ent === 'u' && isNaval(t), bld = t.ent === 'b' && (t.kind === 'dock' || t.kind === 'coast');
+  if (!unit && !bld) return false;
+  const [tx, ty] = tp(t), mine = t.team === ME;
+  if (unit) {
+    (G.sinks || (G.sinks = [])).push({ type: t.type, team: t.team, x: t.x, y: t.y, face: t.face, k: 0, T: mine ? 0.6 : 1.8, dull: mine });
+    if (mine) dullPuff(t.x, t.y - 8);
+    else { waterSplash(t.x, t.y - 6, true); poof(tx, ty, '#f87171', 8); text(tx, ty - 34, pick(['GLUG GLUG!', 'SPLOOSH!', 'Bye-bye boat!', 'Blub blub!']), '#fff', 24); snd('sink'); }
+  } else if (mine) dullPuff(tx, ty);
+  else { boom(tx, ty); text(tx, ty - 50, 'KABOOM!', '#fff', 26); }
+  return true;
+}
+// ----- enemy brain: Shipyard, Battleships every N.gap s, naval raids; smart enemies answer a player navy -----
+// returns true when it is saving gold for a navy purchase (the land army waits that tick)
+function aiNavy(saving) {
+  const A = G.AI, N = A.navy, ai = G.ai;
+  if (!N || !MAP.sea || G.vs) return false;
+  aiNavyRaid(N, ai);
+  if (saving || G.t < N.dock) return false;
+  const own = G.builds.filter(b => b.team === 'foe' && !b.dead);
+  const docks = own.filter(b => b.kind === 'dock'), cannons = own.filter(b => b.kind === 'coast').length;
+  const count = (team, type) => G.units.filter(u => u.team === team && u.type === type).length + queuedOf(team, type);
+  if (!docks.length) return aiCoastBuild('dock') === 'saving';
+  const theirShips = count('me', 'ship'), theirSubs = count('me', 'sub');
+  if (A.smart > 0 && theirShips + theirSubs > 0 && cannons < N.cannons && G.t >= (ai.nextCannon || 0)) {
+    const r = aiCoastBuild('coast');
+    if (r === 'built') ai.nextCannon = G.t + 25; else if (r === 'saving') return true;
+  }
+  if (!docks.some(b => b.built >= 1)) return false;
+  if (A.smart > 0 && theirSubs >= 2 && hasBuilt('foe', 'airfield') && Math.random() < A.smart * 0.3) queueUnit('foe', 'plane'); // jets beat subs
+  if (A.smart > 0 && theirShips > 0 && count('foe', 'sub') < Math.min(N.subs, theirShips + 1) && Math.random() < A.smart) return aiSave(queueUnit('foe', 'sub'));
+  if (count('foe', 'ship') < N.ships && G.t >= (ai.nextShip || 0)) {
+    const r = queueUnit('foe', 'ship');
+    if (r === 'ok') ai.nextShip = G.t + N.gap;
+    return aiSave(r);
+  }
+  return false;
+}
+function aiSave(r) { // save for a ship at most ~25 s, then let the land army spend again for a while
+  const ai = G.ai;
+  if (r !== 'money') { ai.navySave = null; return false; }
+  if (ai.navySave == null) ai.navySave = G.t;
+  if (G.t - ai.navySave < 25) return true;
+  ai.navySave = null; ai.nextShip = G.t + 20;
+  return false;
+}
+function aiCoastBuild(kind) {
+  const ai = G.ai, cell = buildCells('foe', kind).find(([x, r]) => !cellBusy('foe', x, r + 28));
+  if (!cell) return 'full';
+  if (ai.money < BT[kind].cost) return 'saving';
+  ai.money -= BT[kind].cost; addBuilding('foe', kind, cell[0], cell[1] + 28, false);
+  return 'built';
+}
+function aiNavyRaid(N, ai) {
+  if (ai.nextRaid === undefined) ai.nextRaid = N.firstRaid;
+  if (G.t < ai.nextRaid) return;
+  const fleet = G.units.filter(u => u.team === 'foe' && u.type === 'ship' && !u.wave);
+  if (fleet.length < N.raid) return;
+  const escort = G.units.filter(u => u.team === 'foe' && u.type === 'sub' && !u.wave).slice(0, N.escort || 0);
+  for (const u of [...fleet, ...escort]) u.wave = true;
+  ai.nextRaid = G.t + N.raidGap;
+  toast('⚠️ Grumpy ships!'); snd('alarm'); G.alertT = 2;
+  say('Warning! Enemy ships!', { force: true }); ping(fleet[0].x, fleet[0].y); ping(G.hq.x + 200, MAP.sea.top);
+}
+// ----- sounds, voice, wave names -----
+const NAVY_SND_T = {};
+function navySnd(k, gap = 120) { const n = performance.now(); if (n - (NAVY_SND_T[k] || 0) < gap) return; NAVY_SND_T[k] = n; snd(k); }
+Object.assign(SFX, {
+  thump: () => { tone(150, 0.22, 'sine', 0.12, 0.45); tone(90, 0.3, 'triangle', 0.07, 0.6, 0.02); },
+  splash: () => { tone(900, 0.1, 'sine', 0.04, 0.35); tone(420, 0.2, 'triangle', 0.04, 0.5, 0.04); },
+  shellboom: () => { tone(130, 0.28, 'sawtooth', 0.07, 0.4); tone(80, 0.3, 'square', 0.04, 0.5); },
+  torp: () => tone(260, 0.35, 'sine', 0.035, 1.8),
+  sink: () => [620, 520, 430, 340, 260].forEach((f, i) => tone(f, 0.11, 'sine', 0.09, 0.7, i * 0.09)),
+});
+Object.assign(READY_LINES, { ship: [['Battleship ready, captain!', 0.75], ['Anchors away!', 0.8]], sub: [['Sub ready! Dive, dive!', 1.1], ['Periscope up!', 1.1]] });
+Object.assign(WAVE_NAMES, { ship: 'Battleships', sub: 'Subs' });
+// ----- drawing -----
+function drawSeaBG(c, WW, WH) {
+  const S = MAP.sea, y = S.y;
+  const edge = x => y - 32 + Math.sin(x / 95) * 5 + Math.sin(x / 33) * 2; // grass -> sand
+  const shore = x => y + Math.sin(x / 60) * 3;                            // sand -> water
+  const band = (fn, step) => { c.beginPath(); c.moveTo(0, WH); for (let x = 0; x <= WW + step; x += step) c.lineTo(x, fn(x)); c.lineTo(WW + step, WH); c.closePath(); c.fill(); };
+  c.fillStyle = '#fde68a'; band(edge, 20);
+  c.strokeStyle = '#4ade80'; c.lineWidth = 4; c.beginPath();
+  for (let x = 0; x <= WW + 20; x += 20) if (x) c.lineTo(x, edge(x)); else c.moveTo(x, edge(x));
+  c.stroke();
+  c.fillStyle = 'rgba(251,191,36,.45)'; band(x => shore(x) - 9 + Math.sin(x / 41) * 2, 16); // wet sand
+  const g = c.createLinearGradient(0, y, 0, WH);
+  g.addColorStop(0, '#5eead4'); g.addColorStop(0.1, '#38bdf8'); g.addColorStop(0.55, '#0ea5e9'); g.addColorStop(1, '#0369a1');
+  c.fillStyle = g; band(shore, 16);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2;
+  for (let i = 0, n = Math.round(WW * (WH - y) / 9000); i < n; i++) {
+    const x = rnd() * WW, yy = y + 20 + rnd() * (WH - y - 20), w = 8 + rnd() * 14;
+    c.beginPath(); c.moveTo(x - w, yy); c.quadraticCurveTo(x, yy - 5, x + w, yy); c.stroke();
+  }
+  for (let i = 0; i < WW / 60; i++) { // shells, pebbles and starfish on the beach
+    const x = 10 + rnd() * (WW - 20), yy = y - 22 + rnd() * 12, k = rnd();
+    if (k < 0.3) { c.fillStyle = '#fb7185'; starShape(c, x, yy, 5); }
+    else if (k < 0.65) { c.fillStyle = '#fff7ed'; c.beginPath(); c.arc(x, yy, 4, Math.PI, 0); c.fill(); }
+    else { c.fillStyle = '#d6d3d1'; ell(c, x, yy, 4, 2.5); c.fill(); }
+  }
+  for (const team of ['me', 'foe']) for (const x of S.coast[team]) { // mooring posts mark the coast slots
+    c.fillStyle = '#92400e'; for (const dx of [-30, 30]) { rr(c, x + dx - 3, y - 8, 6, 20, 2); c.fill(); }
+    c.fillStyle = '#fef3c7'; for (const dx of [-30, 30]) { circ(c, x + dx, y - 8, 3.5); c.fill(); }
+  }
+}
+let SEA_CRESTS = null;
+function drawSeaFx(dt) {
+  const S = MAP.sea, c = ctx, t = G ? G.anim : idleT;
+  if (CAM.y + H - 112 < S.y - 60) return; // sea is off screen
+  const x0 = Math.max(0, Math.floor((CAM.x - 20) / 12) * 12), x1 = Math.min(MAP.WW, CAM.x + W + 20);
+  for (const [off, a, w] of [[0, 0.9, 3], [8, 0.35, 2]]) { // foam lapping on the beach
+    c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = w; c.beginPath();
+    for (let x = x0; x <= x1; x += 12) {
+      const yy = S.y + off + Math.sin(x / 60) * 3 + Math.sin(t * 1.4 + x / 160) * 2.5 + (off ? Math.sin(t * 2 + x / 30) * 1.5 : 0);
+      if (x === x0) c.moveTo(x, yy); else c.lineTo(x, yy);
+    }
+    c.stroke();
+  }
+  if (!SEA_CRESTS || SEA_CRESTS.map !== MAP.name) { // little wave crests drifting across the water
+    let seed = 99; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const list = [];
+    for (let i = 0, n = Math.round(MAP.WW * (MAP.WH + 20 - S.top) / 6500); i < n; i++) list.push({ x: rnd() * MAP.WW, y: S.top - 18 + rnd() * (MAP.WH - S.top + 10), r: 6 + rnd() * 6, v: 6 + rnd() * 10, p: rnd() * 6 });
+    SEA_CRESTS = { map: MAP.name, list };
+  }
+  c.lineWidth = 2;
+  for (const w of SEA_CRESTS.list) {
+    const x = ((w.x + t * w.v) % (MAP.WW + 40)) - 20;
+    if (x < CAM.x - 20 || x > CAM.x + W + 20 || w.y < CAM.y + 60 || w.y > CAM.y + H) continue;
+    c.strokeStyle = `rgba(255,255,255,${0.2 + 0.3 * Math.max(0, Math.sin(t * 1.5 + w.p))})`;
+    c.beginPath(); c.arc(x, w.y, w.r, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+  }
+  const tool = G && SIDE(ME).tool;
+  if (tool === 'dock' || tool === 'coast') { // blue pads under the free beach spots so the white "+" shows on the sand
+    c.fillStyle = 'rgba(14,165,233,.4)';
+    for (const x of S.coast[ME]) if (!cellBusy(ME, x, coastY())) { rr(c, x - 34, coastY() - 54, 68, 68, 16); c.fill(); }
+  }
+  if (!G || !G.sinks || !G.sinks.length) return;
+  for (const s of G.sinks) { // sinking ships slide under the waterline (ours: a quick grey fade)
+    s.k += dt / s.T;
+    const sc = s.type === 'ship' ? 0.9 : 1;
+    c.save(); c.beginPath(); c.rect(s.x - 90, s.y - 140, 180, 142); c.clip();
+    c.globalAlpha = clamp(1 - s.k, 0, 1);
+    c.translate(s.x, s.y + s.k * (s.dull ? 16 : 34)); c.rotate(s.dull ? 0 : -s.face * s.k * 0.45); c.scale(s.face * sc, sc);
+    drawShipSprite(c, s.type, s.team, t, 0, s.type === 'sub' ? 0.5 : 1, s.dull);
+    c.restore();
+    if (!s.dull && Math.random() < 0.35) G.fx.push({ x: s.x + (Math.random() - 0.5) * 50, y: s.y - 4, vx: 0, vy: -30, life: 0.6, max: 0.6, col: '#e0f2fe', r: 3 + Math.random() * 3, g: 0 });
+  }
+  G.sinks = G.sinks.filter(s => s.k < 1);
+}
+function drawMiniSea(c, x, y, w, h, sy) {
+  const top = y + MAP.sea.y * sy;
+  c.save(); rr(c, x, y, w, h, 8); c.clip();
+  c.fillStyle = '#fde68a'; c.fillRect(x, top - 3, w, 3);
+  c.fillStyle = '#38bdf8'; c.fillRect(x, top, w, y + h - top);
+  c.restore();
+}
+// Ship sprites face +x with the waterline at y = 0. surf: sub 0 = dived (periscope only), 1 = surfaced. grey = our sinking ship.
+function drawShipSprite(c, type, team, t, flash, surf, grey) {
+  let { col, dark, light } = teamCols(team, flash > 0);
+  if (grey) { col = '#94a3b8'; dark = '#475569'; light = '#cbd5e1'; }
+  const me = team === 'me';
+  if (type === 'ship') {
+    if (!grey) { c.fillStyle = 'rgba(226,232,240,.8)'; for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; circ(c, -24 - k * 16, -50 - k * 24, 3 + k * 5); c.fill(); } }
+    c.fillStyle = dark; rr(c, -44, -27, 18, 9, 4); c.fill(); rr(c, -56, -25, 14, 4, 2); c.fill(); // rear gun
+    c.fillStyle = col; c.beginPath(); c.moveTo(-52, -18); c.lineTo(50, -18); c.lineTo(64, -26); c.lineTo(52, 6); c.lineTo(-46, 6); c.lineTo(-54, -6); c.closePath(); c.fill();
+    c.fillStyle = dark; c.beginPath(); c.moveTo(-52, -3); c.lineTo(55, -3); c.lineTo(52, 6); c.lineTo(-46, 6); c.closePath(); c.fill();
+    c.fillStyle = light; for (let x = -40; x <= 40; x += 13) { circ(c, x, -10, 2.4); c.fill(); }
+    rr(c, -48, -22, 98, 6, 3); c.fill(); // deck
+    c.fillStyle = dark; rr(c, -30, -46, 12, 26, 3); c.fill(); c.fillStyle = light; c.fillRect(-30, -40, 12, 4); // funnel
+    c.fillStyle = light; rr(c, -14, -48, 34, 28, 9); c.fill(); c.strokeStyle = dark; c.lineWidth = 2; c.stroke(); // bridge
+    eye(c, -2, -35, 6, 0.6); eye(c, 11, -35, 6, 0.6);
+    if (!me && !grey) { brow(c, -2, -43, 5, 1); brow(c, 11, -43, 5, -1); }
+    c.strokeStyle = '#475569'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(3, -48); c.lineTo(3, -64); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.moveTo(4, -64); c.lineTo(17, -61 + Math.sin(t * 6) * 2); c.lineTo(4, -56); c.closePath(); c.fill();
+    c.save(); c.translate(34, -25); c.rotate(-0.35); c.fillStyle = '#1e293b'; rr(c, 0, -3.5, 28, 7, 3); c.fill(); c.restore(); // big gun
+    c.fillStyle = dark; c.beginPath(); c.arc(34, -22, 10, Math.PI, 0); c.fill();
+  } else {
+    const dy = (1 - surf) * 7;
+    c.strokeStyle = '#475569'; c.lineWidth = 3; c.beginPath(); c.moveTo(4, -16 + dy); c.lineTo(4, -38); c.stroke(); // periscope
+    c.fillStyle = '#475569'; rr(c, 1, -43, 12, 6, 3); c.fill();
+    c.fillStyle = '#bae6fd'; circ(c, 12, -40, 2); c.fill();
+    c.save(); c.translate(0, dy); c.globalAlpha *= 0.72 + 0.28 * surf;
+    c.fillStyle = dark; c.beginPath(); c.moveTo(-26, -6); c.lineTo(-40, -17); c.lineTo(-35, -3); c.closePath(); c.fill(); // tail fin
+    c.fillStyle = '#94a3b8'; ell(c, -39, -3, 2.5, 7 * Math.abs(Math.sin(t * 16)) + 1); c.fill(); // propeller
+    c.fillStyle = col; ell(c, 0, -4, 34, 12); c.fill();
+    c.fillStyle = dark; rr(c, -24, -4, 40, 3, 1.5); c.fill();
+    c.fillStyle = col; rr(c, -10, -24, 22, 15, 6); c.fill(); c.fillStyle = dark; rr(c, -10, -24, 22, 5, 3); c.fill(); // tower
+    eye(c, 15, -8, 5.5, 0.6); eye(c, 26, -7, 4.5, 0.6);
+    if (!me && !grey) { brow(c, 15, -15, 4.5, 1); brow(c, 26, -13, 4, -1); }
+    c.restore();
+  }
+  const w = type === 'ship' ? 64 : 46; // the water hides the bottom of the hull
+  c.fillStyle = 'rgba(30,174,240,.6)'; ell(c, 0, 5, w, 6.5); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.beginPath();
+  for (let x = -w + 6; x <= w - 6; x += 6) { const yy = 1 + Math.sin(x / 5 + t * 6) * 1.2; if (x === -w + 6) c.moveTo(x, yy); else c.lineTo(x, yy); }
+  c.stroke();
+}
+function drawShipUnit(c, u, t) {
+  const sub = u.type === 'sub', s = sub ? 1 : 0.9, bob = Math.sin(u.anim * 2.2) * 1.5;
+  if (u.mv > 4) { // wake foam behind a moving ship
+    const back = -u.face, sx = u.x + back * (sub ? 38 : 50), y = u.y + 3;
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2.5;
+    for (const side of [-1, 1]) { c.beginPath(); c.moveTo(sx, y); c.quadraticCurveTo(sx + back * 30, y + side * 4, sx + back * 64, y + side * 13); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 5; i++) { const k = (i + (u.anim * 2.5) % 1) / 5; circ(c, sx + back * k * 60, y + Math.sin(i * 2.1 + u.anim * 3) * 3 * k, 4.5 * (1 - k) + 1); c.fill(); }
+    c.beginPath(); c.arc(u.x + u.face * (sub ? 34 : 56), y - 1, 6, 0, Math.PI); c.fill();
+    if (sub && (u.surf || 0) < 0.5 && Math.random() < 0.12) G.fx.push({ x: sx, y: u.y - 2, vx: 0, vy: -22, life: 0.6, max: 0.6, col: '#e0f2fe', r: 2.5, g: 0 });
+  }
+  c.save(); c.translate(u.x, u.y + bob); c.rotate(Math.sin(u.anim * 1.7) * 0.03 - (u.recoil || 0) * 0.15 * u.face); c.scale(u.face * s, s);
+  drawShipSprite(c, u.type, u.team, u.anim, u.flash, sub ? (u.surf || 0) : 1);
+  c.restore();
+  if (u.hp < u.max) hpBar(c, u.x, u.y - (sub ? 52 : 68), sub ? 34 : 50, u.hp / u.max, 4);
+}
+// Shipyard: boat house with eyes, wooden pier into the water, crane swinging a crate (local coords, faces +x)
+function drawDockSprite(c, col, dark, light, fl, t, lx) {
+  c.scale(1.12, 1.12);
+  c.fillStyle = fl ? '#fff' : '#78350f'; for (const px of [-38, -12, 14, 40]) { rr(c, px - 3, 6, 6, 30, 2); c.fill(); }
+  c.fillStyle = fl ? '#fff' : '#b45309'; rr(c, -48, -4, 98, 16, 4); c.fill();
+  c.strokeStyle = '#92400e'; c.lineWidth = 2;
+  for (let px = -36; px < 48; px += 12) { c.beginPath(); c.moveTo(px, -3); c.lineTo(px, 11); c.stroke(); }
+  const yel = fl ? '#fff' : '#f59e0b';
+  c.fillStyle = yel; rr(c, 20, -74, 8, 72, 2); c.fill();
+  c.strokeStyle = '#b45309'; c.lineWidth = 1.5; c.beginPath();
+  for (let yy = -70; yy < -6; yy += 12) { c.moveTo(20, yy); c.lineTo(28, yy + 12); }
+  c.stroke();
+  c.fillStyle = yel; rr(c, 6, -80, 50, 7, 3); c.fill();
+  c.fillStyle = '#334155'; rr(c, 4, -84, 11, 10, 2); c.fill();
+  const sw = Math.sin(t * 1.6) * 3, hy = -46 + Math.sin(t * 0.8) * 7;
+  c.strokeStyle = '#334155'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(50, -74); c.lineTo(50 + sw, hy); c.stroke();
+  c.fillStyle = fl ? '#fff' : '#a16207'; rr(c, 43 + sw, hy, 14, 11, 2); c.fill();
+  c.strokeStyle = '#78350f'; c.beginPath(); c.moveTo(43 + sw, hy); c.lineTo(57 + sw, hy + 11); c.stroke();
+  c.fillStyle = dark; c.beginPath(); c.moveTo(-47, -36); c.lineTo(-19, -60); c.lineTo(9, -36); c.closePath(); c.fill();
+  c.fillStyle = col; rr(c, -42, -40, 46, 40, 8); c.fill();
+  c.fillStyle = dark; c.beginPath(); c.moveTo(-28, 0); c.lineTo(-28, -10); c.arc(-19, -10, 9, Math.PI, 0); c.lineTo(-10, 0); c.closePath(); c.fill();
+  eye(c, -32, -29, 5.5, lx); eye(c, -6, -29, 5.5, lx);
+  c.lineWidth = 4; c.strokeStyle = fl ? '#fff' : light; circ(c, -19, -47, 5); c.stroke();
+  c.strokeStyle = fl ? '#fff' : '#ef4444';
+  for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(-19, -47, 5, i * Math.PI / 2, i * Math.PI / 2 + 0.7); c.stroke(); }
+}
+// Sea Cannon: sandbagged bunker with a big turret (aims with b.ang like the tower)
+function drawCoastSprite(c, x, y, s, flash, ang, team) {
+  const { col, dark } = teamCols(team, flash > 0), fl = flash > 0, me = team === 'me';
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 4, 32, 8); c.fill();
+  c.fillStyle = fl ? '#fff' : '#d4a373'; for (let i = 0; i < 5; i++) { ell(c, -24 + i * 12, -1, 8, 6); c.fill(); }
+  c.fillStyle = fl ? '#fff' : '#94a3b8'; rr(c, -24, -32, 48, 28, 10); c.fill();
+  c.fillStyle = col; rr(c, -27, -38, 54, 11, 5); c.fill();
+  eye(c, -9, -18, 5.5, me ? 0.5 : -0.5); eye(c, 9, -18, 5.5, me ? 0.5 : -0.5);
+  if (!me) { brow(c, -9, -25, 4, 1); brow(c, 9, -25, 4, -1); }
+  c.save(); c.translate(0, -42); c.rotate(ang || 0);
+  c.fillStyle = '#1e293b'; rr(c, 0, -5, 30, 10, 4); c.fill(); c.fillStyle = '#475569'; rr(c, 25, -6.5, 7, 13, 3); c.fill(); c.restore();
+  c.fillStyle = fl ? '#fff' : dark; c.beginPath(); c.arc(0, -39, 13, Math.PI, 0); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.35)'; circ(c, -4, -45, 3); c.fill();
+  c.restore();
+}
+function drawNavyBullet(c, b) {
+  if (b.shell) {
+    c.fillStyle = 'rgba(0,0,0,.15)'; ell(c, b.x, b.gy, 5, 2); c.fill();
+    c.fillStyle = b.col; circ(c, b.x, b.y, b.r); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.6)'; circ(c, b.x - 2, b.y - 2, 2); c.fill();
+    return;
+  }
+  c.save(); c.translate(b.x, b.y); c.rotate(b.ang || 0);
+  c.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 1; i <= 3; i++) { circ(c, -8 - i * 7, Math.sin(G.anim * 20 + i) * 1.5, 3 - i * 0.6); c.fill(); }
+  c.fillStyle = b.col; rr(c, -9, -3, 18, 6, 3); c.fill();
+  c.fillStyle = b.team === 'me' ? '#3b82f6' : '#ef4444'; rr(c, 5, -3, 5, 6, 3); c.fill();
+  c.restore();
+}
+function buildNavyIcons() {
+  for (const team of ['me', 'foe']) {
+    const s = team === 'me' ? '' : 'F';
+    ICON['ship' + s] = makeIcon(c => drawUnit(c, 'ship', team, 46, 66, 0, 0, 0.74, 0, true));
+    ICON['sub' + s] = makeIcon(c => drawUnit(c, 'sub', team, 52, 62, 0, 0, 1.15, 0, true));
+  }
+  ICON.dock = makeIcon(c => drawBuildingSprite(c, 'dock', 'me', 46, 58, 0.57, 0, 0));
+  ICON.coast = makeIcon(c => drawCoastSprite(c, 48, 74, 1.05, 0, -0.45, 'me'));
+  ICON.barracksF = makeIcon(c => drawBuildingSprite(c, 'barracks', 'foe', 50, 72, 0.95, 0, 0));
+}
+// "who beats who" at sea, for mission intros
+function navyRpsHtml(cannon) {
+  return `<div class="rps"><div>${img('sub')} beats ${img('shipF')}</div><div>${img('ship')} beats ${img('barracksF')}</div><div>${img('plane')} beats ${img('subF')}</div>${cannon ? `<div>${img('coast')} hits ${img('shipF')}</div>` : ''}</div>`;
+}
+function navyTipHtml() {
+  const s = k => `<img class="ic" style="height:34px" src="${ICON[k]}" alt="">`;
+  return `<p style="font-size:19px">🌊 Watch the sea! Grumpy ships may come. ${s('sub')} beats ${s('shipF')} · ${s('coast')} Sea Cannons shoot ships</p>`;
+}
+
 // ======================= FX =======================
 function poof(x, y, col, n) {
   for (let i = 0; i < n; i++) {
@@ -1537,6 +2077,7 @@ function draw(dt) {
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     for (const [dx, dy, r] of [[0, 0, 20], [22, -8, 24], [46, 0, 18], [22, 6, 18]]) { circ(ctx, c.x + dx * c.s, c.y + dy * c.s, r * c.s); ctx.fill(); }
   }
+  if (MAP.sea) drawSeaFx(dt);
   if (!G) {
     idleT += dt;
     for (const m of MAP.mines) drawMine(ctx, { ...m, gold: m.max }, idleT);
@@ -1547,7 +2088,7 @@ function draw(dt) {
   if (G.shake > 0) ctx.translate((Math.random() - 0.5) * 18 * G.shake, (Math.random() - 0.5) * 18 * G.shake);
   // build cells
   if (SIDE(ME).tool) {
-    for (const x of COLS(ME)) for (const r of MAP.rows) {
+    for (const [x, r] of buildCells(ME, SIDE(ME).tool)) {
       const busy = cellBusy(ME, x, r + 28);
       ctx.save(); ctx.translate(x, r + 8);
       const pulse = busy ? 1 : 1 + Math.sin(t * 6) * 0.05; ctx.scale(pulse, pulse);
@@ -1572,7 +2113,8 @@ function draw(dt) {
       drawTruck(ctx, e.x, e.y, 0.9, e.face, e.carry, e.team, e.flash);
       if (e.st === 'dig') { ctx.font = FONT(16); ctx.textAlign = 'center'; ctx.fillText('⛏️', e.x + e.face * 18, e.y - 30 + Math.sin(t * 14) * 3); }
       if (e.hp < e.max) hpBar(ctx, e.x, e.y - 40, 30, e.hp / e.max, 4);
-    } else {
+    } else if (isNaval(e)) drawShipUnit(ctx, e, t);
+    else {
       drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face);
       if (e.type === 'eng' && e.fixing) { ctx.font = FONT(18); ctx.textAlign = 'center'; ctx.fillText('🔧', e.x, e.y - 58 + Math.sin(t * 12) * 3); }
       if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : 30), e.type === 'boss' ? 70 : 32, e.hp / e.max, 4); }
@@ -1580,6 +2122,7 @@ function draw(dt) {
   }
   drawBeams(ctx, t);
   for (const b of G.bullets) {
+    if (b.shell || b.torp) { drawNavyBullet(ctx, b); continue; }
     ctx.fillStyle = b.col; circ(ctx, b.x, b.y, b.r); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(ctx, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35); ctx.fill();
   }
@@ -1612,6 +2155,7 @@ function drawMinimap(t) {
   const c = ctx, { x, y, w, h } = MM, sx = w / MAP.WW, sy = h / MAP.WH;
   c.fillStyle = 'rgba(15,23,42,.6)'; rr(c, x - 4, y - 4, w + 8, h + 8, 12); c.fill();
   c.fillStyle = '#4ade80'; rr(c, x, y, w, h, 8); c.fill();
+  if (MAP.sea) drawMiniSea(c, x, y, w, h, sy);
   c.fillStyle = 'rgba(234,179,8,.35)'; rr(c, x + MAP.valley[0] * sx, y + MAP.valley[1] * sy, MAP.valley[2] * sx, MAP.valley[3] * sy, 6); c.fill();
   for (const m of G.mines) if (m.gold > 10) { c.fillStyle = '#facc15'; circ(c, x + m.x * sx, y + m.y * sy, 3); c.fill(); }
   for (const b of G.builds) {
@@ -1653,6 +2197,7 @@ function drawBuilding(c, b, t) {
   if (b.built < 1) c.globalAlpha = 0.35 + 0.45 * b.built;
   if (b.kind === 'tower') drawTowerSprite(c, b.x, b.y, 0.9, b.flash, b.ang, b.team);
   else if (b.kind === 'laser') drawLaserSprite(c, b.x, b.y, LASER_S, b.flash, b.ang, b.team, b, t);
+  else if (b.kind === 'coast') drawCoastSprite(c, b.x, b.y, 1, b.flash, b.ang, b.team);
   else drawBuildingSprite(c, b.kind, b.team, b.x, b.y, 1, b.flash, t);
   c.restore();
   if (b.built < 1) {
@@ -1756,6 +2301,7 @@ function act(a, el, team = ME) {
     sd.tool = sd.tool === k ? null : k; if (local) snd('tap');
     const cx = COLS(team)[2];
     if (local && sd.tool && MAP.name === 'big' && !inView(cx, MAP.rows[3])) lookAtPt(cx + (team === 'me' ? 200 : -200), MAP.rows[3]);
+    if (local && sd.tool) navyLook(team, sd.tool);
   } else if (a.startsWith('make:')) {
     const t = a.slice(5);
     const r = queueUnit(team, t);
@@ -1823,7 +2369,7 @@ function tapWorld(x, y, team = ME) {
   if (p.y < MAP.field.y0 - 20 || p.y > MAP.field.y1 + 10) return;
   if (sd.tool) {
     let cell = null;
-    for (const cx of COLS(team)) for (const r of MAP.rows) if (Math.abs(p.x - cx) < 38 && Math.abs(p.y - (r + 8)) < 40) cell = [cx, r];
+    for (const [cx, r] of buildCells(team, sd.tool)) if (Math.abs(p.x - cx) < 38 && Math.abs(p.y - (r + 8)) < 40) cell = [cx, r];
     if (!cell) { sd.tool = null; if (local) refreshBar(); return; }
     const k = sd.tool;
     if (cellBusy(team, cell[0], cell[1] + 28)) { if (local) nope(); return; }
@@ -1893,7 +2439,7 @@ function winCard(st) {
   btns.push({ t: 'Again 🔁', fn: () => newGame(n, true) });
   btns.push({ t: '🏠', cls: 'gray', fn: showMenu });
   const mins = Math.floor(G.t / 60), secs = Math.floor(G.t % 60);
-  const msg = n === MISSIONS.length ? 'You beat the Boss Battle! Supreme Commander Panna! 👑' : G.M.kind === 'train' ? `You did it! ${G.M.tease || ''}` : 'The Grumpy Fort is down!';
+  const msg = G.M.finalMsg || (G.M.kind === 'train' ? `You did it! ${G.M.tease || ''}` : 'The Grumpy Fort is down!');
   const stats = G.M.kind === 'battle' ? `<p style="font-size:18px;color:#64748b">Time ${mins}:${String(secs).padStart(2, '0')} · Robots ${G.made.robot} · Tanks ${G.made.tank} · Jets ${G.made.plane}</p>` : '';
   showCard(`<h2>🎉 ${G.M.kind === 'train' ? 'Great job!' : 'Victory!'}</h2>${starsHtml(st)}<p>${msg}</p>${stats}`, btns);
 }
@@ -1953,6 +2499,8 @@ window.TC = {
   flag: (x, y) => { setFlag(x, y, false); G.flagMoved = true; }, hint: () => currentHint(), step: () => G.goal,
   sim: (sec, step = 1 / 30) => { for (let t = 0; t < sec && G && G.mode === 'run'; t += step) update(step); return G && G.mode; },
 };
+// navy debug: TC.cells(team, kind) lists build cells, TC.place(kind, i, team) builds on the i-th cell (coast slots for 'dock')
+Object.assign(window.TC, { cells: buildCells, place: (k, i, team = 'me') => { const c = buildCells(team, k)[i]; return c ? placeBuilding(k, c[0], c[1], team) : false; } });
 </script>
 </body>
 </html>
