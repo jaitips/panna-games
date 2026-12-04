@@ -180,6 +180,20 @@ const VS_BUILD = { robot: 0.6, tank: 1.6, plane: 1, boss: 2 };
 const AGGRO = 170, GUARD_AGGRO = 170, LEASH = 300;
 const QUEUE_MAX = 5, UNIT_CAP = 40;
 const SILLY = ['BONK!', 'POP!', 'Oopsie!', 'Bye-bye!', 'Boing!', 'Splat!', 'Zonk!'];
+// ----------------------- DRONES & LASERS: config (code lives in the DRONES & LASERS section) -----------------------
+// Drone: one purchase = a pack of UT.drone.pack small flying raiders. raider = prefers buildings + Diggers.
+// dull = failure must be boring: no fun effects when THIS player's copy is hit or destroyed (see isDull)
+UT.drone = { hp: 6, spd: 115, dmg: 1, cd: 0.65, rng: 65, cost: 90, time: 4, from: 'airfield', name: 'Drones', pack: 3, air: true, fly: 30, raider: true, dull: true };
+Object.assign(UT.plane, { air: true, fly: 36 }); // air units fly over ground units (isAir / airY); fly = height above the ground
+// Laser Beam Station: continuous beam at the nearest enemy, flying things first; fires `fire` s, then cools `cool` s
+BT.laser = { hp: 85, cost: 200, time: 7, need: 'factory', name: 'Laser', dull: true };
+const LASER = { rng: 240, air: 7, ground: 3.5, fire: 2.5, cool: 1.2 };
+BUILD_KINDS.push('laser'); MAKE_TYPES.push('drone');
+Object.assign(KEYS, { '6': 'make:drone', 'l': 'build:laser' });
+VS_BUILD.drone = 1.4;        // raiders: bonus vs buildings (a pack is the best building-breaker per gold)
+BEATEN_BY.drone = 'robot';   // wave tips/hints: robots shoot drones down
+// extra unit-vs-unit multipliers (attacker -> target), used when BEATS has no opinion
+const VS_UNIT = { robot: { drone: 2.5 }, drone: { harv: 2 } };
 
 // ======================= MISSIONS =======================
 // Training missions add ONE idea each and show only the buttons they need.
@@ -268,7 +282,7 @@ const MISSIONS = [
       { text: 'Press ATTACK!', btn: 'attack', check: g => g.attackMode },
       { text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead },
     ] },
-  { id: 'fix', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Fix It!', em: '🔧', sub: 'Engineers repair', color: '#14b8a6', shadow: '#0f766e',
+  { id: 'fix', tease: 'Next: Drones & Lasers! 🚁⚡', kind: 'train', name: 'Fix It!', em: '🔧', sub: 'Engineers repair', color: '#14b8a6', shadow: '#0f766e',
     allowed: ['build:refinery', 'build:barracks', 'build:factory', 'build:tower', 'make:harv', 'make:eng', 'make:robot', 'make:tank', 'flag'],
     start: 250, trickle: 1, foeHp: 0.85,
     setup: () => {
@@ -285,6 +299,24 @@ const MISSIONS = [
       { text: 'Fix PANNA HQ', check: g => g.hq.hp >= g.hq.max - 0.5, prog: g => `🔧 ${Math.floor(g.hq.hp / g.hq.max * 100)}%` },
       { text: 'Stop the Grumpy attack!', waves: [['robot', 'robot', 'tank', 'robot', 'plane']] },
     ] },
+  { id: 'lasers', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Drones & Lasers', em: '🚁', sub: 'Zap the swarm', color: '#8b5cf6', shadow: '#6d28d9',
+    allowed: [...CLASSIC, 'build:laser', 'make:drone'], start: 300, trickle: 1, foeHp: 0.85,
+    setup: () => {
+      const r = myB('refinery', 1, 1); myDigger(r); myDigger(r);
+      myB('barracks', 1, 3); myB('factory', 2, 2); myB('airfield', 2, 4);
+      for (const [x, y] of [[905, 215], [965, 480]]) { const t = addBuilding('foe', 'barracks', x, y, true); t.hp = t.max = 50; }
+    },
+    intro: () => `<p><b>Drones</b> fly fast in a team of 3. They love knocking down buildings!</p>
+      <div class="row">${img('airfield')}<span class="arr">➜</span>${img('drone')}<span class="arr">➜</span><span style="font-size:44px">⛺💥</span></div>
+      <p>Grumpy drones are coming too! Build a <b>Laser</b>. It zaps flying things: <b>ZAP</b>... rest... <b>ZAP!</b></p>
+      <div class="row">${img('laser')}<b style="font-size:24px">zaps</b>${img('droneF')}${img('planeF')}<span class="arr">+</span>${img('robot')}<b style="font-size:24px">beats</b>${img('droneF')}</div>`,
+    steps: [
+      { text: 'Make Drones', btn: 'make:drone', check: g => (g.made.drone || 0) >= 1 },
+      { text: 'Tap near a Grumpy Tent. Drones knock down 2!', check: g => foeCount(g) === 0, prog: g => `⛺ ${2 - foeCount(g)}/2` },
+      { text: 'Build a Laser', btn: 'build:laser', check: g => hasBuilt('me', 'laser') },
+      { text: 'Stop the drone swarms!', waves: [['drone', 'drone', 'drone', 'drone', 'drone', 'drone'],
+        ['drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'plane', 'plane']] },
+    ] },
   { id: 'goldbase', kind: 'battle', name: 'Gold Base', em: '🏰', sub: 'First real battle', color: '#3b82f6', shadow: '#1d4ed8',
     allowed: ALL, start: 350, trickle: 2,
     intro: () => `<p>Your first <b>real battle</b> — on a <b>big map</b>! Drag the grass or use the mini map to look around. The Grumpy Bots build a base and dig gold too.</p>${chainHtml()}${rpsHtml()}
@@ -292,14 +324,14 @@ const MISSIONS = [
     ai: { start: 100, income: 0.7, first: 110, threshold: 3, inc: 1, smart: 0, boss: false, hpMul: 0.85, extraTowers: 0, extraHarv: 0 } },
   { id: 'goldrush', kind: 'battle', name: 'Gold Rush', em: '💰', sub: 'The bots get smarter', color: '#f97316', shadow: '#c2410c',
     allowed: ALL, start: 350, trickle: 1,
-    intro: () => `<p>The Grumpy Bots now pick helpers that beat <b>your</b> army — mix it up!</p>${chainHtml()}
+    intro: () => `<p>The Grumpy Bots now pick helpers that beat <b>your</b> army — mix it up!</p>${chainHtml()}${dlHtml()}
       <p>Grab the middle gold 💰 before they do. Watch out for a <b>Boss</b> ${img('boss')}</p>`,
-    ai: { start: 150, income: 0.9, first: 90, threshold: 4, inc: 2, smart: 0.5, boss: true, hpMul: 1, extraTowers: 1, extraHarv: 0 } },
+    ai: { start: 150, income: 0.9, first: 90, threshold: 4, inc: 2, smart: 0.5, boss: true, hpMul: 1, extraTowers: 1, extraHarv: 0, drones: 0.1 } },
   { id: 'boss', kind: 'battle', name: 'Boss Battle', em: '👾', sub: 'Big boss, big army', color: '#ef4444', shadow: '#b91c1c',
     allowed: ALL, start: 500, trickle: 2,
-    intro: () => `<p>Lots of towers, fast diggers, big attacks — and the <b>Boss Bot</b> ${img('boss')}</p>${rpsHtml()}
+    intro: () => `<p>Lots of towers, fast diggers, big attacks — and the <b>Boss Bot</b> ${img('boss')}</p>${rpsHtml()}${dlHtml()}
       <p>Tip: build a 2nd Gold Bank and more Diggers early!</p>`,
-    ai: { start: 150, income: 0.92, first: 110, threshold: 5, inc: 2, smart: 0.9, boss: true, hpMul: 1, extraTowers: 2, extraHarv: 0 } },
+    ai: { start: 150, income: 0.92, first: 110, threshold: 5, inc: 2, smart: 0.9, boss: true, hpMul: 1, extraTowers: 2, extraHarv: 0, drones: 0.25 } },
 ];
 for (const M of MISSIONS) if (M.kind === 'battle') { M.steps = [{ text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead }]; M.map = M.map || 'big'; M.fortHp = M.fortHp || 300; }
 // n = 1-based position in the list (used for menus, "next", unlocks). Saves are keyed by the stable id.
@@ -309,6 +341,7 @@ const TRAIN_N = MISSIONS.filter(M => M.kind === 'train').length;
 const AI_ORDER = [
   ['tower', 3, 2, 30], ['factory', 1, 0, 45], ['refinery', 1, 4, 80], ['airfield', 0, 1, 120],
   ['tower', 3, 0, 150, 1], ['tower', 3, 4, 180, 2], ['barracks', 0, 3, 200, 2],
+  ['laser', 2, 2, 215, 2],
 ];
 
 // ======================= SAVE =======================
@@ -436,6 +469,7 @@ function teamCols(team, flash) {
   return team === 'me' ? { col: '#3b82f6', dark: '#1e3a8a', light: '#dbeafe' } : { col: '#ef4444', dark: '#7f1d1d', light: '#fee2e2' };
 }
 function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow) {
+  if (type === 'drone') { drawDrone(c, team, x, y, t, flash, s, face, noShadow); return; }
   const me = team === 'me', boss = type === 'boss';
   let { col, dark, light } = teamCols(team, false);
   if (boss) { col = '#9333ea'; dark = '#4c1d95'; light = '#e9d5ff'; }
@@ -663,6 +697,7 @@ function buildIcons() {
   ICON.tower = makeIcon(c => drawTowerSprite(c, 50, 76, 0.9, 0, 0, 'me'));
   for (const k of ['refinery', 'barracks', 'factory', 'airfield']) ICON[k] = makeIcon(c => drawBuildingSprite(c, k, 'me', 50, 72, 0.95, 0, 0));
   ICON.gold = makeIcon(c => drawMine(c, { x: 50, y: 50, gold: 1, max: 1 }, 0));
+  buildIconsDL();
 }
 
 // ======================= LAYOUT =======================
@@ -863,8 +898,10 @@ function updBuilding(b, dt) {
         if (G.made[type] !== undefined) G.made[type]++;
       }
       if (b.team === 'foe' && G.ai.waveNow) u.wave = true;
+      onMadeDL(u);
     }
   }
+  if (b.kind === 'laser') updLaser(b, dt);
   if (b.kind === 'tower') shoot(b, dt, b.cx, b.cy - 36, TOWER_GUN);
   if (b.kind === 'hq') shoot(b, dt, b.x + 29, b.y - 92, HQ_GUN);
   if (b.kind === 'fort') shoot(b, dt, b.x - 29, b.y - 92, HQ_GUN);
@@ -891,10 +928,11 @@ function shoot(b, dt, ox, oy, gun) {
 }
 function tp(e) {
   if (e.ent === 'b') return [e.cx, e.cy];
-  return [e.x, e.y - (e.type === 'plane' ? 36 : e.type === 'boss' ? 55 : e.type === 'harv' ? 10 : 18)];
+  return [e.x, e.y - (isAir(e) ? airY(e) : e.type === 'boss' ? 55 : e.type === 'harv' ? 10 : 18)];
 }
 function radius(e) { return e.ent === 'b' ? e.r : e.type === 'boss' ? 24 : 12; }
 function findTarget(u, aggro) {
+  if (UT[u.type].raider) return raidTarget(u, aggro);
   let best = null, bs = 1e9;
   for (const v of G.units) {
     if (v.dead || v.team === u.team) continue;
@@ -953,7 +991,8 @@ function attack(u, t) {
   if (t.ent === 'b') mult = VS_BUILD[u.type] || 1;
   else if (BEATS[u.type] === t.type) mult = 2.5;
   else if (BEATS[t.type] === u.type) mult = 0.5;
-  const yOff = u.type === 'plane' ? 36 : u.type === 'boss' ? 50 : 20;
+  else if (VS_UNIT[u.type] && VS_UNIT[u.type][t.type]) mult = VS_UNIT[u.type][t.type];
+  const yOff = isAir(u) ? airY(u) : u.type === 'boss' ? 50 : 20;
   fire(u.x + u.face * 20, u.y - yOff, t, UT[u.type].dmg * mult, u.team === 'me' ? '#2563eb' : '#dc2626', u.type === 'boss' ? 8 : 5, mult, u.team);
 }
 function updHarv(h, dt) {
@@ -1045,7 +1084,7 @@ function separate() {
     const a = us[i]; if (a.dead || a.type === 'harv' || a.type === 'eng') continue;
     for (let j = i + 1; j < us.length; j++) {
       const b = us[j]; if (b.dead || b.type === 'harv' || b.type === 'eng') continue;
-      if ((a.type === 'plane') !== (b.type === 'plane')) continue;
+      if (isAir(a) !== isAir(b)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
       const min = (a.type === 'boss' || b.type === 'boss') ? 40 : 22;
       if (d >= min) continue;
@@ -1066,13 +1105,14 @@ function updBullet(b, dt) {
   if (d <= step + 4) { b.done = true; hit(b.t, b.dmg, b.mult, b.team); return; }
   b.x += dx / d * step; b.y += dy / d * step;
 }
-function hit(t, dmg, mult, byTeam) {
+// quiet = no sparks (continuous damage like the Laser beam calls this every frame and throttles its own sparks)
+function hit(t, dmg, mult, byTeam, quiet) {
   if (t.dead) return;
   t.hp -= dmg; t.flash = 0.12;
   if (t.ent === 'b') t.lastHit = G.t;
   const [tx, ty] = tp(t);
-  if (mult >= 2.5) text(tx, ty - 26, 'SUPER!', '#fde047', 22);
-  sparks(tx, ty, '#fff7ae', 3);
+  if (mult >= 2.5 && !isDull(t)) text(tx, ty - 26, 'SUPER!', '#fde047', 22);
+  if (!quiet) sparks(tx, ty, '#fff7ae', 3);
   if (t.team === 'me' && byTeam === 'foe' && (t.ent === 'b' || t.type === 'harv') && G.t - G.lastAlert > 12) {
     G.lastAlert = G.t; G.alertT = 1.5; snd('alarm'); toast(t.type === 'harv' ? 'Digger under attack!' : 'Base under attack!');
     say(t.type === 'harv' ? 'Our digger is under attack!' : 'Our base is under attack!', { force: true }); ping(t.x, t.y);
@@ -1085,6 +1125,7 @@ function kill(t) {
   const [tx, ty] = tp(t);
   if (t === G.hq) { boom(tx, ty); lose(); return; }
   if (t === G.fort) { boom(tx, ty); win(); return; }
+  if (dullDeathDL(t, tx, ty)) return;
   if (t.ent === 'b') { boom(tx, ty); text(tx, ty - 50, 'KABOOM!', '#fff', 26); return; }
   poof(tx, ty, t.team === 'me' ? '#60a5fa' : '#f87171', 12);
   text(tx, ty - 26, pick(SILLY), '#fff', 22);
@@ -1127,11 +1168,12 @@ function aiThink() {
         const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
         if (cnt[top] > 0 && types.includes(BEATEN_BY[top])) type = BEATEN_BY[top];
       }
+      type = aiDroneChoice(type);
       queueUnit('foe', type);
     }
   }
   // 4. attack wave
-  if (G.t >= A.first && myArmy.length >= ai.threshold) {
+  if (G.t >= A.first && armySize(myArmy) >= ai.threshold) {
     const keep = MAP.name === 'big' ? 2 : 0;
     const n = MAP.name === 'big' ? myArmy.length - keep : Math.min(myArmy.length, ai.threshold + 2);
     myArmy.sort((a, b) => a.x - b.x).slice(0, n).forEach(u => { u.wave = true; });
@@ -1223,6 +1265,239 @@ function lose() {
   const g = G; setTimeout(() => { if (G === g) loseCard(); }, 1500);
 }
 
+// ======================= DRONES & LASERS =======================
+// Drones (UT.drone): one purchase = a pack of small flying raiders that prefer buildings and Diggers.
+// Laser Beam Station (BT.laser): a continuous beam at the nearest enemy, flying things first. It fires for
+// LASER.fire seconds, then overheats and cools for LASER.cool seconds (charge lights show the pattern).
+// Everything here is team-agnostic (works for 'me' and 'foe'). Config is next to UT/BT at the top.
+WAVE_NAMES.drone = 'Drones';
+READY_LINES.drone = [['Drones online!', 1.4], ['Drones online!', 1.4], ['Buzz buzz! Drones ready!', 1.5]];
+const LASER_S = 0.9; // Laser sprite scale
+const LASER_COL = { me: { glow: '#38bdf8', core: '#f0f9ff', rgb: '56,189,248' }, foe: { glow: '#fb7185', core: '#fff1f2', rgb: '251,113,133' } };
+// ----- air units (jets, drones, any UT entry with air: true) fly `fly` px above their ground spot -----
+function isAir(e) { return !!(e && e.ent === 'u' && UT[e.type] && UT[e.type].air); }
+function airY(e) { return UT[e.type].fly || 36; }
+// ----- drones -----
+// called by updBuilding right after a unit rolls out of a building: a drone purchase brings the rest of its pack
+function onMadeDL(u) {
+  const S = UT[u.type];
+  if (!S.pack || S.pack < 2) return;
+  const sd = SIDE(u.team);
+  if (sd.made && sd.made[u.type] === undefined) sd.made[u.type] = 1; // updBuilding's made-counter skips unknown keys: start it on the first pack
+  for (let i = 1; i < S.pack; i++) { const d = spawnUnit(u.team, u.type, u.x - u.face * 8, u.y + (i % 2 ? -18 : 18)); d.wave = u.wave; }
+  // the first enemy pack of a battle: tell this screen's player what stops them (once, only if they have no Laser yet)
+  if (u.team !== ME && !G.dlWarned && !teamBuildings(ME, 'laser').length) {
+    G.dlWarned = true; toast('Grumpy Drones! Build a Laser ⚡'); say('Enemy drones! Build a laser!', { force: true });
+  }
+}
+// raiders go for buildings and Diggers first, and only fight armies that get in the way
+function raidTarget(u, aggro) {
+  let best = null, bs = 1e9;
+  for (const v of G.units) {
+    if (v.dead || v.team === u.team) continue;
+    const d = Math.hypot(v.x - u.x, v.y - u.y) - radius(v);
+    if (d > aggro) continue;
+    const s = d + (v.type === 'harv' ? -60 : v.type === 'eng' ? -20 : 50);
+    if (s < bs) { bs = s; best = v; }
+  }
+  for (const b of G.builds) {
+    if (b.dead || b.team === u.team) continue;
+    const [bx, by] = tp(b);
+    const d = Math.hypot(bx - u.x, by - u.y) - b.r;
+    if (d > aggro) continue;
+    if (d - 40 < bs) { bs = d - 40; best = b; }
+  }
+  return best;
+}
+// Enemy brain: a drone pack counts as ONE helper toward the attack-wave threshold (it's one purchase)
+function armySize(list) { return list.reduce((s, u) => s + 1 / (UT[u.type].pack || 1), 0); }
+// Enemy brain: battles with ai.drones mix drone packs into the army
+function aiDroneChoice(type) {
+  const A = G.AI;
+  if (!A.drones || !hasBuilt('foe', UT.drone.from)) return type;
+  let robots = 0, drones = 0;
+  for (const u of G.units) if (u.team === 'me') { if (u.type === 'robot') robots++; else if (u.type === 'drone') drones++; }
+  const smart = Math.random() < A.smart;
+  if (smart && drones >= 4 && hasBuilt('foe', UT.robot.from)) return 'robot'; // answer a drone swarm with robots
+  let p = A.drones;
+  if (smart) p = robots <= 2 ? 0.4 : robots >= 6 ? 0 : p; // smart: raid when the player has few robots
+  return Math.random() < p ? 'drone' : type;
+}
+function drawDrone(c, team, x, y, t, flash, s, face, noShadow) {
+  const me = team === 'me';
+  let { col, dark, light } = teamCols(team, false);
+  if (flash > 0) { col = '#fff'; dark = '#fff'; light = '#fff'; }
+  const dir = face || (me ? 1 : -1), bob = Math.sin(t * 6) * 3;
+  s = s || 1;
+  c.save(); c.translate(x, y);
+  if (!noShadow) { c.fillStyle = 'rgba(0,0,0,.16)'; ell(c, 0, 10 * s, (14 - bob * 0.7) * s, 3.5 * s); c.fill(); }
+  c.scale(dir * s, s);
+  c.translate(0, -UT.drone.fly + bob); c.rotate(0.1); // nose tilted forward
+  const rotors = [[-14, -9, 0.8], [14, -9, 0.8], [-17, 2, 1], [17, 2, 1]]; // back pair smaller (3/4 view)
+  c.strokeStyle = flash > 0 ? '#fff' : '#475569'; c.lineWidth = 3; c.lineCap = 'round';
+  for (const [rx, ry] of rotors) { c.beginPath(); c.moveTo(0, 0); c.lineTo(rx, ry); c.stroke(); }
+  rotors.forEach(([rx, ry, k], i) => {
+    c.save(); c.translate(rx, ry - 3); c.scale(k, k * 0.32);
+    c.fillStyle = 'rgba(255,255,255,.4)'; circ(c, 0, 0, 10); c.fill();
+    c.rotate(t * 40 + i * 1.3);
+    c.strokeStyle = 'rgba(30,41,59,.75)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke();
+    c.restore();
+    c.fillStyle = dark; circ(c, rx, ry - 2, 2.2); c.fill();
+  });
+  c.strokeStyle = dark; c.lineWidth = 2; // landing skids
+  c.beginPath(); c.moveTo(-7, 7); c.lineTo(-9, 12); c.moveTo(7, 7); c.lineTo(9, 12); c.moveTo(-12, 12); c.lineTo(12, 12); c.stroke();
+  c.fillStyle = col; ell(c, 0, 0, 12.5, 9.5); c.fill();
+  c.fillStyle = light; ell(c, -5, -5, 4, 2); c.fill();
+  c.fillStyle = flash > 0 ? '#fff' : (Math.sin(t * 9) > 0 ? '#facc15' : '#a16207'); circ(c, -9, -6, 1.8); c.fill(); // blinky light
+  eye(c, 3, 0, 6.5, 0.6);
+  if (!me) brow(c, 3, -7.5, 5.5, 1);
+  c.restore();
+}
+// ----- laser -----
+function laserPivot(b) { return [b.x, b.y - 64 * LASER_S]; }
+function laserTip(b) { const [px, py] = laserPivot(b), a = b.ang || 0; return [px + Math.cos(a) * 20 * LASER_S, py + Math.sin(a) * 20 * LASER_S]; }
+// what a Laser prefers: anything that flies (jets, drones, future flyers), then the nearest. Other units (ships...) are plain targets.
+function laserPrio(u) { return isAir(u) ? 1 : 0; }
+function laserTarget(b) {
+  const [ox, oy] = laserPivot(b);
+  let best = null, bs = 1e9;
+  for (const u of G.units) {
+    if (u.dead || u.team === b.team) continue;
+    const [tx, ty] = tp(u), d = Math.hypot(tx - ox, ty - oy);
+    if (d > LASER.rng) continue;
+    const s = d - laserPrio(u) * 1000;
+    if (s < bs) { bs = s; best = u; }
+  }
+  return best;
+}
+function turnAng(a, want, maxStep) { const d = Math.atan2(Math.sin(want - a), Math.cos(want - a)); return a + clamp(d, -maxStep, maxStep); }
+// called by updBuilding for finished Lasers (any team)
+function updLaser(b, dt) {
+  if (b.heat === undefined) Object.assign(b, { heat: 0, coolT: 0, lzOn: false, beam: null, look: null, rtT: 0, fxT: 0 });
+  const [ox, oy] = laserPivot(b), seen = inView(b.x, b.y, 150);
+  const aimAt = (e, rate) => { const [tx, ty] = tp(e), want = Math.atan2(ty - oy, tx - ox); b.ang = rate ? turnAng(b.ang, want, rate * dt) : want; };
+  b.rtT -= dt;
+  // overheated: no beam while the crystal charges back up (the lens keeps tracking, so the next zap is easy to read)
+  if (b.coolT > 0) {
+    b.lzOn = false; b.beam = null;
+    if (b.rtT <= 0) { b.rtT = 0.3; b.look = laserTarget(b); }
+    if (b.look && !b.look.dead) aimAt(b.look, 5);
+    b.coolT -= dt;
+    if (b.coolT <= 0) { b.coolT = 0; b.heat = 0; if (seen) snd('zapReady'); }
+    return;
+  }
+  let t = b.beam;
+  if (t && (t.dead || Math.hypot(tp(t)[0] - ox, tp(t)[1] - oy) > LASER.rng + 15)) t = null;
+  if (!t || b.rtT <= 0) { b.rtT = 0.3; const n = laserTarget(b); if (n && (!t || laserPrio(n) > laserPrio(t))) t = n; }
+  b.beam = t;
+  if (!t) { // idle: cool off, slowly scan the sky
+    b.lzOn = false; b.heat = Math.max(0, b.heat - dt / LASER.cool);
+    const base = b.team === 'me' ? -0.3 : Math.PI + 0.3;
+    b.ang = turnAng(b.ang, base + Math.sin(G.t * 0.9 + b.x * 0.01) * 0.4, 2.5 * dt);
+    return;
+  }
+  aimAt(t, 0);
+  if (!b.lzOn) { b.lzOn = true; if (seen) snd('zapOn'); } else if (seen) snd('zapHum');
+  b.heat += dt / LASER.fire;
+  // continuous damage goes through hit() (flash, alerts, kill) but only makes sparks a few times a second
+  b.fxT -= dt;
+  const fx = b.fxT <= 0; if (fx) b.fxT = 0.12;
+  hit(t, (isAir(t) ? LASER.air : LASER.ground) * dt, 1, b.team, !fx);
+  if (fx && !t.dead) { const [tx, ty] = tp(t); sparks(tx, ty, LASER_COL[b.team].glow, 2); }
+  if (t.dead) {
+    if (t.team !== ME) { const [tx, ty] = tp(t); poof(tx, ty, LASER_COL[b.team].glow, 7); } // zapped an enemy: sparkles (never for our own losses)
+    b.beam = null; b.rtT = 0;
+  }
+  if (b.heat >= 1) { b.heat = 1; b.coolT = LASER.cool; b.lzOn = false; b.beam = null; if (seen) snd('zapCool'); }
+}
+function laserCharge(st) { return !st ? 1 : st.coolT > 0 ? 1 - st.coolT / LASER.cool : 1 - (st.heat || 0); }
+function drawLaserSprite(c, x, y, s, flash, ang, team, st, t) {
+  const me = team === 'me', fl = flash > 0;
+  const { col, dark } = teamCols(team, fl);
+  const lc = LASER_COL[team] || LASER_COL.me, k = clamp(laserCharge(st), 0, 1);
+  const on = !!(st && st.lzOn), cooling = !!(st && st.coolT > 0);
+  ang = ang || 0;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 8, 26, 7); c.fill();
+  c.fillStyle = fl ? '#fff' : '#94a3b8'; rr(c, -24, -8, 48, 16, 7); c.fill();
+  c.fillStyle = fl ? '#fff' : '#e2e8f0';
+  c.beginPath(); c.moveTo(-18, -4); c.lineTo(-13, -52); c.lineTo(13, -52); c.lineTo(18, -4); c.closePath(); c.fill();
+  // team band with 3 charge lights: they drain while firing and fill back up while cooling (ZAP... rest... ZAP!)
+  c.fillStyle = col; rr(c, -17, -20, 34, 12, 6); c.fill();
+  for (let i = 0; i < 3; i++) { c.fillStyle = fl ? '#fff' : k >= (i + 1) / 3 - 0.02 ? lc.glow : dark; circ(c, -9 + i * 9, -14, 3.2); c.fill(); }
+  const lx = Math.cos(ang), ly = Math.sin(ang);
+  eye(c, -6, -35, 5.5, lx, ly * 0.7); eye(c, 6, -35, 5.5, lx, ly * 0.7);
+  if (!me) { brow(c, -6, -42, 4, 1); brow(c, 6, -42, 4, -1); }
+  c.fillStyle = fl ? '#fff' : dark; rr(c, -15, -60, 30, 10, 5); c.fill();
+  // rotating lens head with a crystal at the tip (aims at the target)
+  c.save(); c.translate(0, -64); c.rotate(ang);
+  c.fillStyle = fl ? '#fff' : col; ell(c, 0, 0, 13, 11); c.fill();
+  c.fillStyle = fl ? '#fff' : '#334155'; rr(c, 2, -5, 16, 10, 4); c.fill();
+  const cr = 3.5 + 3 * k + (on ? Math.random() * 1.6 : 0), gr = cr * (on ? 3.4 : 2.4);
+  const g = c.createRadialGradient(20, 0, 0, 20, 0, gr);
+  g.addColorStop(0, `rgba(${lc.rgb},${on ? 0.9 : 0.25 + 0.45 * k})`); g.addColorStop(1, `rgba(${lc.rgb},0)`);
+  c.fillStyle = g; circ(c, 20, 0, gr); c.fill();
+  c.fillStyle = on ? lc.core : lc.glow;
+  c.beginPath(); c.moveTo(20 - cr, 0); c.lineTo(20, -cr * 1.2); c.lineTo(20 + cr, 0); c.lineTo(20, cr * 1.2); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.8)'; circ(c, 19, -cr * 0.4, cr * 0.3); c.fill();
+  if (cooling) { const q = (t * 2.2) % 1; c.strokeStyle = `rgba(${lc.rgb},${q})`; c.lineWidth = 2; circ(c, 20, 0, cr + 14 * (1 - q)); c.stroke(); } // charging ring
+  c.restore();
+  c.restore();
+}
+// called by draw() after the depth-sorted world: glowing beams on top of everything
+function drawBeams(c, t) {
+  for (const b of G.builds) {
+    if (b.kind !== 'laser' || b.dead || !b.lzOn || !b.beam || b.beam.dead) continue;
+    const [ox, oy] = laserTip(b), [tx, ty] = tp(b.beam);
+    if (!inView(ox, oy, 260) && !inView(tx, ty, 260)) continue;
+    const lc = LASER_COL[b.team] || LASER_COL.me, f = 0.8 + Math.random() * 0.4;
+    const line = (w, style) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); c.moveTo(ox, oy); c.lineTo(tx, ty); c.stroke(); };
+    c.save(); c.lineCap = 'round';
+    line(16 * f, `rgba(${lc.rgb},.22)`); line(8 * f, `rgba(${lc.rgb},.55)`); line(3 * f, lc.core);
+    c.fillStyle = '#fff';
+    for (let i = 0; i < 3; i++) { const q = (t * 3 + i / 3) % 1; circ(c, ox + (tx - ox) * q, oy + (ty - oy) * q, 2.2); c.fill(); }
+    for (const [px, py, r] of [[tx, ty, 18 * f], [ox, oy, 11 * f]]) {
+      const g = c.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, lc.core); g.addColorStop(0.35, `rgba(${lc.rgb},.75)`); g.addColorStop(1, `rgba(${lc.rgb},0)`);
+      c.fillStyle = g; circ(c, px, py, r); c.fill();
+    }
+    c.restore();
+  }
+}
+// ----- sounds (throttled: never every frame, and many Lasers don't stack) -----
+const sndLastDL = {};
+function sndDL(k, ms, fn) { const n = performance.now(); if (n - (sndLastDL[k] || 0) < ms) return; sndLastDL[k] = n; fn(); }
+SFX.zapOn = () => sndDL('on', 150, () => tone(260, 0.22, 'sawtooth', 0.035, 3));
+SFX.zapHum = () => sndDL('hum', 170, () => { tone(150 + Math.random() * 25, 0.2, 'sawtooth', 0.016, 1.1); tone(1300 + Math.random() * 300, 0.05, 'square', 0.008, 0.5); });
+SFX.zapCool = () => sndDL('cool', 250, () => tone(640, 0.32, 'triangle', 0.035, 0.35));
+SFX.zapReady = () => sndDL('ready', 250, () => { tone(990, 0.07, 'sine', 0.03); tone(1320, 0.09, 'sine', 0.03, 1, 0.06); });
+SFX.thud = () => sndDL('thud', 150, () => tone(120, 0.12, 'sine', 0.04, 0.7));
+// Failure must be boring: units/buildings flagged `dull` (drones, Lasers) get no fun effects (no SUPER!, KABOOM, silly
+// words) when THIS screen's player's copy is hit or destroyed. The enemy's copies still go out with a bang.
+function isDull(t) { const S = t.ent === 'b' ? BT[t.kind] : UT[t.type]; return t.team === ME && !!(S && S.dull); }
+// called by kill(): a dull loss is just a small grey puff and a quiet thud
+function dullDeathDL(t, tx, ty) {
+  if (!isDull(t)) return false;
+  const big = t.ent === 'b';
+  for (let i = 0; i < (big ? 8 : 3); i++) G.fx.push({ x: tx + (Math.random() - 0.5) * (big ? 40 : 12), y: ty + (Math.random() - 0.5) * 10,
+    vx: (Math.random() - 0.5) * 24, vy: -15 - Math.random() * 20, life: 0.7, max: 0.7, col: '#9ca3af', r: 3 + Math.random() * 3, g: 0 });
+  snd('thud');
+  return true;
+}
+// ----- icons + intro pictures -----
+function buildIconsDL() {
+  for (const team of ['me', 'foe']) {
+    ICON[team === 'me' ? 'drone' : 'droneF'] = makeIcon(c => {
+      drawDrone(c, team, 27, 56, 0.5236, 0, 1, 0, true); drawDrone(c, team, 73, 56, 1.0472, 0, 1, 0, true); drawDrone(c, team, 50, 95, 0, 0, 1.45, 0, true);
+    });
+  }
+  ICON.laser = makeIcon(c => drawLaserSprite(c, 50, 76, LASER_S, 0, -0.35, 'me', null, 0));
+}
+// battle intro row: the Grumpy Bots send drones, and what stops them
+function dlHtml() {
+  return `<div class="rps"><div>Grumpy ${img('droneF')} raid!</div><div>${img('robot')} beats ${img('droneF')}</div><div>${img('laser')} zaps ${img('planeF')}${img('droneF')}</div></div>`;
+}
+
 // ======================= FX =======================
 function poof(x, y, col, n) {
   for (let i = 0; i < n; i++) {
@@ -1303,6 +1578,7 @@ function draw(dt) {
       if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : 30), e.type === 'boss' ? 70 : 32, e.hp / e.max, 4); }
     }
   }
+  drawBeams(ctx, t);
   for (const b of G.bullets) {
     ctx.fillStyle = b.col; circ(ctx, b.x, b.y, b.r); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(ctx, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35); ctx.fill();
@@ -1376,6 +1652,7 @@ function drawBuilding(c, b, t) {
   c.save();
   if (b.built < 1) c.globalAlpha = 0.35 + 0.45 * b.built;
   if (b.kind === 'tower') drawTowerSprite(c, b.x, b.y, 0.9, b.flash, b.ang, b.team);
+  else if (b.kind === 'laser') drawLaserSprite(c, b.x, b.y, LASER_S, b.flash, b.ang, b.team, b, t);
   else drawBuildingSprite(c, b.kind, b.team, b.x, b.y, 1, b.flash, t);
   c.restore();
   if (b.built < 1) {
@@ -1625,7 +1902,8 @@ function loseCard() {
   showCard(`<h2>Oh no! 😮</h2><p>The Grumpy Bots got PANNA HQ.<br>Tip: more Diggers = more gold = bigger army!</p>`, [
     { t: 'Try again 🔁', cls: 'green', fn: () => newGame(n, true) }, { t: '🏠', cls: 'gray', fn: showMenu }]);
 }
-function unlocked(n) { return n === 1 || SAVE.all || starsOf(MISSIONS[n - 2]) > 0; }
+// (a mission you already won stays open even if a new training mission was inserted before it)
+function unlocked(n) { return n === 1 || SAVE.all || starsOf(MISSIONS[n - 2]) > 0 || starsOf(MISSIONS[n - 1]) > 0; }
 function showMenu() {
   G = null; setMap('small'); renderBG(); CAM.x = 0; CAM.y = 0;
   $('#hud').style.display = 'none'; $('#bar').style.display = 'none'; closeTray();
