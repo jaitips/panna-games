@@ -85,6 +85,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
 .row .arr{font-size:30px;color:#94a3b8;font-weight:700;margin:0 4px}
 .row{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 0}
 #bar.few{gap:14px}
+#bar.many{gap:5px}
+#bar.many .btn{width:78px}
+#bar.many .btn.cmd{width:86px}
+#bar.many .btn img{height:44px}
+#bar.many .btn .lbl{font-size:13px}
 #bar.few .btn{width:112px;height:94px}
 #bar.few .btn img{height:54px}
 #bar.few .btn .lbl{font-size:16px}
@@ -185,13 +190,16 @@ const SILLY = ['BONK!', 'POP!', 'Oopsie!', 'Bye-bye!', 'Boing!', 'Splat!', 'Zonk
 // ----------------------- DRONES & LASERS: config (code lives in the DRONES & LASERS section) -----------------------
 // Drone: one purchase = a pack of UT.drone.pack small flying raiders. raider = prefers buildings + Diggers.
 // dull = failure must be boring: no fun effects when THIS player's copy is hit or destroyed (see isDull)
-UT.drone = { hp: 6, spd: 115, dmg: 1, cd: 0.65, rng: 65, cost: 90, time: 4, from: 'airfield', name: 'Drones', pack: 3, air: true, fly: 30, raider: true, dull: true };
+// Strike: bombs (count) dropped from `drop` px above the target (fall s, bombDmg in bombR), cd s apart; then a kamikaze
+// dive at spd*dive that does boomDmg (half to others in boomR) and uses the drone up. Bombs never hit flyers.
+UT.drone = { hp: 6, spd: 115, dmg: 1, cd: 0.7, rng: 65, cost: 90, time: 4, from: 'airfield', name: 'Drones', pack: 3, air: true, fly: 30, raider: true, dull: true,
+  bombs: 2, bombDmg: 7, bombR: 26, drop: 34, dropR: 12, fall: 0.42, boomDmg: 18, boomR: 36, dive: 1.7 };
 Object.assign(UT.plane, { air: true, fly: 36 }); // air units fly over ground units (isAir / airY); fly = height above the ground
 // Laser Beam Station: continuous beam at the nearest enemy, flying things first; fires `fire` s, then cools `cool` s
 BT.laser = { hp: 85, cost: 200, time: 7, need: 'factory', name: 'Laser', dull: true };
 const LASER = { rng: 240, air: 7, ground: 3.5, fire: 2.5, cool: 1.2 };
 BUILD_KINDS.push('laser'); MAKE_TYPES.push('drone');
-Object.assign(KEYS, { '6': 'make:drone', 'l': 'build:laser' });
+Object.assign(KEYS, { '6': 'make:drone', 'l': 'build:laser', 'q': 'drones', 'w': 'ships' });
 VS_BUILD.drone = 1.4;        // raiders: bonus vs buildings (a pack is the best building-breaker per gold)
 BEATEN_BY.drone = 'robot';   // wave tips/hints: robots shoot drones down
 // extra unit-vs-unit multipliers (attacker -> target), used when BEATS has no opinion
@@ -226,7 +234,8 @@ MAPS.harbor = { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 568 }
 // ======================= MISSIONS =======================
 // Training missions add ONE idea each and show only the buttons they need.
 // Big Battles are the full game with the enemy brain switched on.
-const ALL = [...BUILD_KINDS.map(k => 'build:' + k), ...MAKE_TYPES.map(t => 'make:' + t), 'attack', 'home', 'flag'];
+// 'drones' / 'ships' = the "only drones" / "only ships" Attack! buttons
+const ALL = [...BUILD_KINDS.map(k => 'build:' + k), ...MAKE_TYPES.map(t => 'make:' + t), 'attack', 'home', 'flag', 'drones', 'ships'];
 // the original Tiny Commander 2 toolset (training missions that predate drones/lasers/navy use this, not ALL)
 const CLASSIC = ['build:refinery', 'build:barracks', 'build:factory', 'build:airfield', 'build:tower',
   'make:harv', 'make:eng', 'make:robot', 'make:tank', 'make:plane', 'attack', 'home', 'flag'];
@@ -328,22 +337,21 @@ const MISSIONS = [
       { text: 'Stop the Grumpy attack!', waves: [['robot', 'robot', 'tank', 'robot', 'plane']] },
     ] },
   { id: 'lasers', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Drones & Lasers', em: '🚁', sub: 'Zap the swarm', color: '#8b5cf6', shadow: '#6d28d9',
-    allowed: [...CLASSIC, 'build:laser', 'make:drone'], start: 300, trickle: 1, foeHp: 0.85,
+    allowed: [...CLASSIC, 'build:laser', 'make:drone', 'drones'], start: 300, trickle: 1, foeHp: 0.85,
     setup: () => {
       const r = myB('refinery', 1, 1); myDigger(r); myDigger(r);
       myB('barracks', 1, 3); myB('factory', 2, 2); myB('airfield', 2, 4);
       for (const [x, y] of [[905, 215], [965, 480]]) { const t = addBuilding('foe', 'barracks', x, y, true); t.hp = t.max = 50; }
     },
-    intro: () => `<p><b>Drones</b> fly fast in a team of 3. They love knocking down buildings!</p>
-      <div class="row">${img('airfield')}<span class="arr">➜</span>${img('drone')}<span class="arr">➜</span><span style="font-size:44px">⛺💥</span></div>
-      <p>Grumpy drones are coming too! Build a <b>Laser</b>. It zaps flying things: <b>ZAP</b>... rest... <b>ZAP!</b></p>
+    intro: () => `<p><b>Drones</b> fly in a team of 3. Each one drops 💣💣 and then dives in: <b>BOOM!</b></p>
+      <div class="row">${img('airfield')}<span class="arr">➜</span>${img('drone')}<span class="arr">➜</span><span style="font-size:44px">💣⛺💥</span></div>
+      <p>Press <b>🚁 Attack!</b> to send <b>only</b> your drones. Grumpy drones are coming too! Build a <b>Laser</b>: <b>ZAP</b>... rest... <b>ZAP!</b></p>
       <div class="row">${img('laser')}<b style="font-size:24px">zaps</b>${img('droneF')}${img('planeF')}<span class="arr">+</span>${img('robot')}<b style="font-size:24px">beats</b>${img('droneF')}</div>`,
     steps: [
       { text: 'Make Drones', btn: 'make:drone', check: g => (g.made.drone || 0) >= 1 },
-      { text: 'Tap near a Grumpy Tent. Drones knock down 2!', check: g => foeCount(g) === 0, prog: g => `⛺ ${2 - foeCount(g)}/2` },
+      { text: 'Press 🚁 Attack! Drones bomb 2 tents', btn: 'drones', check: g => foeCount(g) === 0, prog: g => `⛺ ${2 - foeCount(g)}/2` },
       { text: 'Build a Laser', btn: 'build:laser', check: g => hasBuilt('me', 'laser') },
-      { text: 'Stop the drone swarms!', waves: [['drone', 'drone', 'drone', 'drone', 'drone', 'drone'],
-        ['drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'drone', 'plane', 'plane']] },
+      { text: 'Stop the drone swarms!', waves: [['drone', 'drone', 'drone'], ['drone', 'drone', 'drone', 'drone', 'drone', 'drone']] },
     ] },
   { id: 'goldbase', kind: 'battle', name: 'Gold Base', em: '🏰', sub: 'First real battle', color: '#3b82f6', shadow: '#1d4ed8',
     allowed: ALL, start: 350, trickle: 2,
@@ -365,19 +373,19 @@ const MISSIONS = [
 // and navy for the enemy brain -----
 MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'lasers') + 1, 0,
   { id: 'navy', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Navy Power', em: '⚓', sub: 'Ships at sea', color: '#0ea5e9', shadow: '#0369a1',
-    map: 'harbor', allowed: [...CLASSIC, 'build:dock', 'build:coast', 'make:ship', 'make:sub'], start: 450, trickle: 1, foeHp: 0.7,
+    map: 'harbor', allowed: [...CLASSIC, 'build:dock', 'build:coast', 'make:ship', 'make:sub', 'ships'], start: 450, trickle: 1, foeHp: 0.7,
     setup: () => {
       const r = myB('refinery', 1, 0); myDigger(r); myDigger(r); myB('barracks', 1, 2);
       for (const [x, y] of [[870, 405], [990, 398], [1105, 410]]) { const t = addBuilding('foe', 'barracks', x, y, true); t.hp = t.max = 40; }
     },
     intro: () => `<p>Ahoy! Your base has a <b>beach</b> now! 🌊</p>
       <div class="row">${img('dock')}<span class="arr">➜</span>${img('ship')}<span class="arr">➜</span>${img('barracksF')}<span style="font-size:40px">💥</span></div>
-      <p>Build a <b>Shipyard</b> on a glowing beach spot and make a <b>Battleship</b>. Ships follow your flag ⭐ on the water!</p>
+      <p>Build a <b>Shipyard</b> on a glowing beach spot and make a <b>Battleship</b>. Ships follow your flag ⭐, or press <b>🚢 Attack!</b> to send <b>only</b> the ships!</p>
       ${navyRpsHtml(true)}`,
     steps: [
       { text: 'Build a Shipyard on the beach', btn: 'build:dock', check: g => hasBuilt('me', 'dock') },
       { text: 'Make a Battleship', btn: 'make:ship', check: g => g.made.ship >= 1 },
-      { text: 'Tap by the Grumpy Tents to sail there', check: g => foeCount(g) === 0, prog: g => `⛺ ${3 - foeCount(g)}/3` },
+      { text: 'Press 🚢 Attack! Ships shoot the tents', btn: 'ships', check: g => foeCount(g) === 0, prog: g => `⛺ ${3 - foeCount(g)}/3` },
       { text: 'Grumpy ships! Make Subs or Sea Cannons', waves: [['ship'], ['ship', 'ship']] },
     ] });
 MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', sub: 'Ships ahoy!', color: '#0ea5e9', shadow: '#0369a1',
@@ -535,8 +543,8 @@ function teamCols(team, flash) {
   if (flash) return { col: '#fff', dark: '#fff', light: '#fff' };
   return team === 'me' ? { col: '#3b82f6', dark: '#1e3a8a', light: '#dbeafe' } : { col: '#ef4444', dark: '#7f1d1d', light: '#fee2e2' };
 }
-function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow) {
-  if (type === 'drone') { drawDrone(c, team, x, y, t, flash, s, face, noShadow); return; }
+function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow, e) {
+  if (type === 'drone') { drawDrone(c, team, x, y, t, flash, s, face, noShadow, e); return; }
   const me = team === 'me', boss = type === 'boss';
   let { col, dark, light } = teamCols(team, false);
   if (boss) { col = '#9333ea'; dark = '#4c1d95'; light = '#e9d5ff'; }
@@ -830,9 +838,9 @@ function newGame(n, skipIntro) {
     n, M, AI: M.ai || { hpMul: M.foeHp || 0.8 }, t: 0, anim: 0, speed: 1, paused: true, mode: 'run', ended: false,
     money: M.start, units: [], builds: [], bullets: [], fx: [], texts: [],
     mines: MAP.mines.map(m => ({ ...m, gold: m.max })),
-    flag: { ...MAP.home }, attackMode: false, tool: null,
+    flag: { ...MAP.home }, attackMode: false, tool: null, droneAtk: false, shipAtk: false,
     ai: { money: M.ai ? M.ai.start : 0, idx: 0, threshold: M.ai ? M.ai.threshold : 99, waves: 0, tick: 0, bossDone: false,
-      flag: { ...MAP.guard }, attackMode: false, tool: null, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, collected: 0 },
+      flag: { ...MAP.guard }, attackMode: false, tool: null, droneAtk: false, shipAtk: false, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, collected: 0 },
     vs: false, // true in a 2-player game: the 'foe' team is a human, not the enemy brain
     slot: 0, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, goal: 0, alertT: 0, lastAlert: -99, shake: 0, hint: null,
     collected: 0, flagMoved: false, pings: [], waveIdx: -1, waveT: 0, nextWave: null,
@@ -1028,7 +1036,8 @@ function findTarget(u, aggro) {
 }
 function orderPoint(u) {
   const [ox, oy] = slotOffset(u.slot % 24);
-  if (u.team === 'me' || G.vs) { const f = SIDE(u.team).flag; return [f.x + ox, f.y + oy]; }
+  if (droneRaiding(u)) { const [x, y] = droneRaidPoint(u); return [x + ox * 0.6, y + oy * 0.5]; }
+  if (u.team === 'me' || G.vs) { const f = soloRaid(u) ? attackFlag(u.team) : SIDE(u.team).flag; return [f.x + ox, f.y + oy]; }
   if (u.wave) return [G.hq.x + 60 + ox * 0.5, G.hq.y + oy * 0.6];
   return [MAP.guard.x + ox, MAP.guard.y + oy];
 }
@@ -1044,11 +1053,14 @@ function updCombat(u, dt) {
   const S = UT[u.type];
   u.cd -= dt; u.rt -= dt;
   const aiFoe = u.team === 'foe' && !G.vs; // enemy-brain unit (guards at home until it joins a wave)
-  const aggro = (aiFoe && !u.wave) ? GUARD_AGGRO : AGGRO;
+  const raiding = droneRaiding(u); // raiding drones hunt wider around the raid spot and don't get called back mid-chase
+  const aggro = (aiFoe && !u.wave) ? GUARD_AGGRO : raiding ? 230 : AGGRO;
   const [ox, oy] = orderPoint(u);
-  const leashed = !(aiFoe && u.wave) && Math.hypot(ox - u.x, oy - u.y) > LEASH;
+  const leashed = !(aiFoe && u.wave) && Math.hypot(ox - u.x, oy - u.y) > (raiding ? 480 : LEASH);
   if (u.tgt && (u.tgt.dead || leashed || Math.hypot(tp(u.tgt)[0] - u.x, tp(u.tgt)[1] - u.y) > aggro * 1.6)) u.tgt = null;
   if (u.rt <= 0 && !leashed) { u.rt = 0.35 + Math.random() * 0.2; const n = findTarget(u, aggro); if (n) u.tgt = n; }
+  if (u.tgt && S.bombs) { droneStrike(u, dt); return; }
+  if (S.bombs) u.dv = 0;
   if (u.tgt) {
     const [tx, ty] = tp(u.tgt);
     const d = Math.hypot(tx - u.x, ty - u.y) - radius(u.tgt);
@@ -1058,7 +1070,7 @@ function updCombat(u, dt) {
     return;
   }
   // armies march together at tank speed when travelling (full speed once fighting)
-  const marching = ((u.team === 'me' || G.vs) && SIDE(u.team).attackMode) || (aiFoe && u.wave);
+  const marching = !S.bombs && (((u.team === 'me' || G.vs) && SIDE(u.team).attackMode) || (aiFoe && u.wave)); // drones always fly full speed
   moveTo(u, ox, oy, marching ? Math.min(S.spd, UT.tank.spd) : S.spd, dt);
 }
 function attack(u, t) {
@@ -1177,6 +1189,7 @@ function fire(x, y, t, dmg, col, r, mult, team) {
 function updBullet(b, dt) {
   if (b.shell) { updShell(b, dt); return; }
   if (b.torp) { updTorp(b, dt); return; }
+  if (b.bomb) { updBomb(b, dt); return; }
   if (b.t.dead) { b.done = true; return; }
   const [tx, ty] = tp(b.t);
   const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy), step = b.spd * dt;
@@ -1253,6 +1266,7 @@ function aiThink() {
       queueUnit('foe', type);
     }
   }
+  aiDroneRaid();
   // 4. attack wave
   if (G.t >= A.first && armySize(myArmy) >= ai.threshold) {
     const keep = MAP.name === 'big' ? 2 : 0;
@@ -1375,7 +1389,7 @@ function onMadeDL(u) {
 function raidTarget(u, aggro) {
   let best = null, bs = 1e9;
   for (const v of G.units) {
-    if (v.dead || v.team === u.team) continue;
+    if (v.dead || v.team === u.team || isAir(v)) continue; // bombs can't hit flyers
     const d = Math.hypot(v.x - u.x, v.y - u.y) - radius(v);
     if (d > aggro) continue;
     const s = d + (v.type === 'harv' ? -60 : v.type === 'eng' ? -20 : 50);
@@ -1404,7 +1418,7 @@ function aiDroneChoice(type) {
   if (smart) p = robots <= 2 ? 0.4 : robots >= 6 ? 0 : p; // smart: raid when the player has few robots
   return Math.random() < p ? 'drone' : type;
 }
-function drawDrone(c, team, x, y, t, flash, s, face, noShadow) {
+function drawDrone(c, team, x, y, t, flash, s, face, noShadow, e) { // e = the unit (bombs left, diving)
   const me = team === 'me';
   let { col, dark, light } = teamCols(team, false);
   if (flash > 0) { col = '#fff'; dark = '#fff'; light = '#fff'; }
@@ -1414,6 +1428,10 @@ function drawDrone(c, team, x, y, t, flash, s, face, noShadow) {
   if (!noShadow) { c.fillStyle = 'rgba(0,0,0,.16)'; ell(c, 0, 10 * s, (14 - bob * 0.7) * s, 3.5 * s); c.fill(); }
   c.scale(dir * s, s);
   c.translate(0, -UT.drone.fly + bob); c.rotate(0.1); // nose tilted forward
+  if (e && e.dv) { // kamikaze dive: nose down, speed lines
+    c.rotate(0.6); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-18 - i * 2, -5 + i * 5); c.lineTo(-32 - i * 4 - Math.random() * 6, -5 + i * 5); c.stroke(); }
+  }
   const rotors = [[-14, -9, 0.8], [14, -9, 0.8], [-17, 2, 1], [17, 2, 1]]; // back pair smaller (3/4 view)
   c.strokeStyle = flash > 0 ? '#fff' : '#475569'; c.lineWidth = 3; c.lineCap = 'round';
   for (const [rx, ry] of rotors) { c.beginPath(); c.moveTo(0, 0); c.lineTo(rx, ry); c.stroke(); }
@@ -1427,6 +1445,12 @@ function drawDrone(c, team, x, y, t, flash, s, face, noShadow) {
   });
   c.strokeStyle = dark; c.lineWidth = 2; // landing skids
   c.beginPath(); c.moveTo(-7, 7); c.lineTo(-9, 12); c.moveTo(7, 7); c.lineTo(9, 12); c.moveTo(-12, 12); c.lineTo(12, 12); c.stroke();
+  const nb = e && e.bombs !== undefined ? e.bombs : UT.drone.bombs; // bombs still hanging under the drone
+  for (let i = 0; i < nb; i++) {
+    const bx = nb > 1 ? -4 + i * 8 : 0;
+    c.fillStyle = flash > 0 ? '#fff' : '#475569'; c.fillRect(bx - 0.7, 11, 1.4, 3);
+    c.fillStyle = flash > 0 ? '#fff' : '#1f2937'; ell(c, bx, 16.5, 3.3, 3.9); c.fill();
+  }
   c.fillStyle = col; ell(c, 0, 0, 12.5, 9.5); c.fill();
   c.fillStyle = light; ell(c, -5, -5, 4, 2); c.fill();
   c.fillStyle = flash > 0 ? '#fff' : (Math.sin(t * 9) > 0 ? '#facc15' : '#a16207'); circ(c, -9, -6, 1.8); c.fill(); // blinky light
@@ -1579,6 +1603,108 @@ function dlHtml() {
   return `<div class="rps"><div>Grumpy ${img('droneF')} raid!</div><div>${img('robot')} beats ${img('droneF')}</div><div>${img('laser')} zaps ${img('planeF')}${img('droneF')}</div></div>`;
 }
 
+// ----- drone strikes (bomb drop + kamikaze) and the "only drones" / "only ships" Attack! buttons -----
+// A drone carries UT.drone.bombs bombs. It flies right over its target and drops them one by one (a bomb falls where
+// the target was, with a small splash), then dives in for a kamikaze BOOM and is used up. Bombs never hit flyers.
+// SIDE(team).droneAtk / .shipAtk: that team's drones / ships raid the enemy on their own (🚁 / 🚢 Attack! buttons).
+// ATTACK! and Home still move everyone and end those solo raids. The enemy brain sends drone-only raids (aiDroneRaid).
+const isDrone = u => !!(u && u.ent === 'u' && UT[u.type] && UT[u.type].bombs);
+function soloRaid(u) { return isDrone(u) && (u.team === 'me' || G.vs) && !!SIDE(u.team).droneAtk; }
+// drones raiding: a player's solo raid (🚁 Attack!), or enemy-brain drones sent off with a wave / drone raid
+function droneRaiding(u) { return isDrone(u) && (soloRaid(u) || (u.team === 'foe' && !G.vs && !!u.wave)); }
+// Raid route: fly the high lane along the top of the map (around the armies in the middle), then drop onto the
+// enemy's top-most Gold Bank (hit their gold!), or their command building when they have none.
+function droneRaidPoint(u) {
+  const foe = otherTeam(u.team);
+  let dest = null;
+  for (const b of G.builds) if (b.team === foe && !b.dead && b.kind === 'refinery' && (!dest || b.cy < dest.cy)) dest = b;
+  if (!dest) dest = foe === 'foe' ? G.fort : G.hq;
+  if (!dest || dest.dead) { const f = attackFlag(u.team); return [f.x, f.y]; }
+  const lane = MAP.field.y0 + 70;
+  return Math.abs(u.x - dest.x) > 160 ? [dest.x, Math.min(lane, dest.cy)] : [dest.x, dest.cy + 40];
+}
+function groupHave(team, a) { return G.units.some(u => u.team === team && !u.dead && (a === 'drones' ? isDrone(u) : isNaval(u))); }
+// called by updCombat while a drone has a target
+function droneStrike(u, dt) {
+  const S = UT[u.type], t = u.tgt, [tx, ty] = tp(t);
+  if (u.bombs === undefined) u.bombs = S.bombs;
+  if (u.bombs > 0) { // hover so the drone's body is S.drop px above the target (a small ring per drone), then let a bomb go
+    const a = (u.slot || 0) * 2.4, r = 6 + ((u.slot || 0) % 3) * 6;
+    const hx = tx + Math.cos(a) * r, hy = ty + S.fly - S.drop + Math.sin(a) * r * 0.5, d = Math.hypot(hx - u.x, hy - u.y);
+    u.dv = 0;
+    if (d > 3) moveTo(u, hx, hy, S.spd, dt, 0);
+    if (d < S.dropR && u.cd <= 0) { dropBomb(u, tx, ty); u.bombs--; u.cd = S.cd; }
+    return;
+  }
+  u.dv = 1; // out of bombs: kamikaze dive, the body flies straight into the target
+  const hx = tx, hy = ty + S.fly;
+  if (Math.hypot(hx - u.x, hy - u.y) <= radius(t) * 0.5 + 8) { droneBoom(u, t); return; }
+  moveTo(u, hx, hy, S.spd * S.dive, dt, 0);
+}
+function dropBomb(u, tx, ty) {
+  const S = UT[u.type], y0 = u.y - S.fly + 12;
+  G.bullets.push({ bomb: true, team: u.team, x: u.x, y: y0, sx: u.x, sy: y0, tx, ty, k: 0, T: S.fall, r: 5, dmg: S.bombDmg });
+  snd('bombDrop');
+}
+function updBomb(b, dt) {
+  b.k = Math.min(1, b.k + dt / b.T);
+  b.x = b.sx + (b.tx - b.sx) * b.k; b.y = b.sy + (b.ty - b.sy) * b.k * b.k; // falls faster and faster
+  if (b.k >= 1) { b.done = true; bombLand(b); }
+}
+// splash damage to enemy ground units, ships and buildings near (x, y); `direct` (optional) always takes full damage
+function droneSplash(x, y, R, dmg, team, direct) {
+  const mult = v => v.ent === 'b' ? (VS_BUILD.drone || 1) : ((VS_UNIT.drone || {})[v.type] || 1), side = direct ? 0.5 : 1;
+  if (direct && !direct.dead) hit(direct, dmg * mult(direct), 1, team);
+  for (const v of G.units) {
+    if (v === direct || v.dead || v.team === team || isAir(v)) continue;
+    const [vx, vy] = tp(v); if (Math.hypot(vx - x, vy - y) < R + radius(v)) hit(v, dmg * mult(v) * side, 1, team);
+  }
+  for (const v of G.builds) {
+    if (v === direct || v.dead || v.team === team) continue;
+    const [vx, vy] = tp(v); if (Math.hypot(vx - x, vy - y) < R + v.r * 0.6) hit(v, dmg * mult(v) * side, 1, team);
+  }
+}
+// a bomb lands: a fun little boom on this screen's bombs, a dull grey puff when it lands on us (failure is boring)
+function bombLand(b) {
+  droneSplash(b.tx, b.ty, UT.drone.bombR, b.dmg, b.team);
+  if (b.team === ME) { poof(b.tx, b.ty, '#fb923c', 7); poof(b.tx, b.ty, '#fde047', 4); snd('bombBoom'); }
+  else dullPuff(b.tx, b.ty);
+}
+// kamikaze: the drone is used up. It's the drone's attack (not a loss), so no death effects: BOOM for its owner only.
+function droneBoom(u, t) {
+  const S = UT[u.type], [tx, ty] = tp(t);
+  u.dead = true;
+  droneSplash(tx, ty, S.boomR, S.boomDmg, u.team, t);
+  if (u.team === ME) { poof(tx, ty, '#fb923c', 14); poof(tx, ty, '#fde047', 9); text(tx, ty - 34, 'BOOM!', '#fff', 26); snd('droneBoom'); G.shake = Math.max(G.shake, 0.2); }
+  else { dullPuff(tx, ty); snd('thud'); }
+}
+function drawBomb(c, b) {
+  const k = b.k || 0;
+  c.fillStyle = `rgba(0,0,0,${0.1 + 0.22 * k})`; ell(c, b.tx, b.ty + 4, 3 + 6 * k, 1.5 + 2 * k); c.fill(); // shadow grows as it falls
+  c.save(); c.translate(b.x, b.y);
+  c.fillStyle = '#475569'; c.beginPath(); c.moveTo(-3.5, -9); c.lineTo(3.5, -9); c.lineTo(0, -3); c.closePath(); c.fill(); // tail fins
+  c.fillStyle = '#1f2937'; ell(c, 0, 0, 4.5, 5.5); c.fill();
+  c.fillStyle = b.team === 'me' ? '#3b82f6' : '#ef4444'; c.fillRect(-4.5, -1.2, 9, 2.4);
+  c.fillStyle = 'rgba(255,255,255,.65)'; circ(c, -1.6, -2.4, 1.2); c.fill();
+  c.restore();
+}
+// Enemy brain: every so often its idle drones (3+) fly off on their own to raid PANNA HQ
+function aiDroneRaid() {
+  const A = G.AI, ai = G.ai;
+  if (!A.drones || G.vs) return;
+  if (ai.nextDroneRaid === undefined) ai.nextDroneRaid = A.first + 40;
+  if (G.t < ai.nextDroneRaid) return;
+  const idle = G.units.filter(u => u.team === 'foe' && isDrone(u) && !u.wave);
+  if (idle.length < 3) return;
+  idle.forEach(u => { u.wave = true; });
+  ai.nextDroneRaid = G.t + (A.droneGap || 75);
+  toast('⚠️ Grumpy drones!'); snd('alarm'); G.alertT = 1.5;
+  say('Enemy drones incoming!', { force: true }); ping(MAP.guard.x, MAP.guard.y);
+}
+SFX.bombDrop = () => sndDL('bdrop', 120, () => tone(1500, 0.38, 'sine', 0.025, 0.4));
+SFX.bombBoom = () => sndDL('bboom', 90, () => { tone(150, 0.22, 'square', 0.05, 0.45); tone(95, 0.3, 'sawtooth', 0.04, 0.5); });
+SFX.droneBoom = () => sndDL('dboom', 120, () => { tone(110, 0.45, 'sawtooth', 0.09, 0.3); tone(70, 0.5, 'square', 0.06, 0.5); });
+
 // ======================= NAVY =======================
 // Sea along the bottom of the big map (and the one-screen 'harbor'). Shipyards + Sea Cannons stand in coast slots,
 // Battleships (lobbed shells) and Subs (torpedoes) only move on water. Everything is team-agnostic (SIDE(team)).
@@ -1629,7 +1755,7 @@ function shipSpawn(u) { // a new ship appears on the water at the end of the Shi
 // Where a ship sails: its team flag projected onto the water (in a 3x3 formation). Enemy raids hunt along the coast.
 function shipOrderPoint(u) {
   const S = MAP.sea, dir = u.team === 'me' ? 1 : -1;
-  const f = (u.team === 'me' || G.vs) ? SIDE(u.team).flag : u.wave ? raidPoint(u) : MAP.guard;
+  const f = (u.team === 'me' || G.vs) ? (SIDE(u.team).shipAtk ? raidPoint(u) : SIDE(u.team).flag) : u.wave ? raidPoint(u) : MAP.guard;
   const k = u.slot % 9, col = Math.floor(k / 3), row = k % 3, onWater = f.y > S.top;
   const x = f.x - dir * col * 80, y = onWater ? f.y + (row - 1) * 46 : S.top + 8 + row * 46;
   return [clamp(x, MAP.field.x0 + 40, MAP.field.x1 - 40), clamp(y, S.top, S.bot)];
@@ -1648,7 +1774,8 @@ function raidPoint(u) {
     for (const v of G.units) look(v);
     if (u.type === 'ship') for (const b of G.builds) look(b);
   }
-  return u.hunt ? { x: tp(u.hunt)[0], y: 0 } : { x: G.hq.x + 200, y: 0 };
+  const e = attackFlag(u.team); // nothing to hunt: the enemy base's beach
+  return u.hunt ? { x: tp(u.hunt)[0], y: 0 } : { x: e.x + (u.team === 'me' ? -130 : 130), y: 0 };
 }
 // Battleships shell buildings, ground units and battleships (never jets or subs). Subs only torpedo ships.
 function shipCanHit(u, v) {
@@ -1677,7 +1804,7 @@ function updShip(u, dt) {
   if (!sea) return;
   const px = u.x, py = u.y;
   u.cd -= dt; u.rt -= dt; u.recoil = Math.max(0, (u.recoil || 0) - dt);
-  const raid = u.team === 'foe' && !G.vs && u.wave;
+  const raid = (u.team === 'foe' && !G.vs && u.wave) || ((u.team === 'me' || G.vs) && !!SIDE(u.team).shipAtk);
   const [ox, oy] = shipOrderPoint(u);
   const leashed = !raid && Math.hypot(ox - u.x, oy - u.y) > 520;
   if (u.tgt && (u.tgt.dead || leashed || shipDist(u, u.tgt) > S.seek * 1.4)) u.tgt = null;
@@ -2106,7 +2233,7 @@ function draw(dt) {
   if (G.M.allowed.includes('make:robot')) drawFlag(ctx, SIDE(ME).flag.x, SIDE(ME).flag.y, t);
   // depth-sorted world
   const ents = [...G.builds.filter(b => !b.dead || b.kind === 'hq' || b.kind === 'fort'), ...G.units];
-  ents.sort((a, b) => a.y - b.y);
+  ents.sort((a, b) => (a.y + (isAir(a) ? 90 : 0)) - (b.y + (isAir(b) ? 90 : 0))); // flyers draw over what they fly above
   for (const e of ents) {
     if (!inView(e.x, e.y, 140)) continue;
     if (e.ent === 'b') drawBuilding(ctx, e, t);
@@ -2116,13 +2243,14 @@ function draw(dt) {
       if (e.hp < e.max) hpBar(ctx, e.x, e.y - 40, 30, e.hp / e.max, 4);
     } else if (isNaval(e)) drawShipUnit(ctx, e, t);
     else {
-      drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face);
+      drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face, false, e);
       if (e.type === 'eng' && e.fixing) { ctx.font = FONT(18); ctx.textAlign = 'center'; ctx.fillText('🔧', e.x, e.y - 58 + Math.sin(t * 12) * 3); }
       if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : 30), e.type === 'boss' ? 70 : 32, e.hp / e.max, 4); }
     }
   }
   drawBeams(ctx, t);
   for (const b of G.bullets) {
+    if (b.bomb) { drawBomb(ctx, b); continue; }
     if (b.shell || b.torp) { drawNavyBullet(ctx, b); continue; }
     ctx.fillStyle = b.col; circ(ctx, b.x, b.y, b.r); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(ctx, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35); ctx.fill();
@@ -2222,7 +2350,9 @@ function buildBar() {
   const ok = a => G.M.allowed.includes(a);
   const builds = BUILD_KINDS.filter(k => ok('build:' + k)).map(k => btnHtml('build:' + k, k, BT[k].name));
   const makes = MAKE_TYPES.filter(t => ok('make:' + t)).map(t => btnHtml('make:' + t, t, UT[t].name));
+  const solo = (a, icon) => `<button class="btn cmd atk" data-act="${a}"><img src="${ICON[icon]}" alt=""><span class="lbl">Attack!</span></button>`;
   const cmds = [ok('attack') ? `<button class="btn cmd atk" data-act="attack"><span class="big">⚔️</span><span class="lbl">ATTACK!</span></button>` : '',
+    ok('drones') ? solo('drones', 'drone') : '', ok('ships') ? solo('ships', 'ship') : '',
     ok('home') ? `<button class="btn cmd home" data-act="home"><span class="big">🛡️</span><span class="lbl">Home</span></button>` : ''].filter(Boolean);
   // too many buttons for one row -> buildings fold into a "🔨 Build" button that opens a tray above the bar
   const fold = builds.length > 1 && builds.length + makes.length + cmds.length > BAR_MAX_INLINE;
@@ -2230,6 +2360,7 @@ function buildBar() {
   const groups = [first, makes, cmds].filter(g => g.length);
   $('#bar').innerHTML = groups.map(g => g.join('')).join('<div class="sep"></div>');
   $('#bar').classList.toggle('few', groups.flat().length <= 5);
+  $('#bar').classList.toggle('many', groups.flat().length > 12);
   $('#tray').innerHTML = fold ? builds.join('') : '';
   closeTray();
   refreshBar();
@@ -2264,7 +2395,8 @@ function refreshBar() {
         if (b.queue[0] === t) prog = Math.max(prog, b.prog / ut.time);
       }
     } else if (a === 'attack') sel = sd.attackMode;
-    else if (a === 'home') sel = !sd.attackMode;
+    else if (a === 'home') sel = !sd.attackMode && !sd.droneAtk && !sd.shipAtk;
+    else if (a === 'drones' || a === 'ships') { sel = !!sd[a === 'drones' ? 'droneAtk' : 'shipAtk']; off = !groupHave(ME, a); }
     el.classList.toggle('off', off && !lock); el.classList.toggle('lock', lock); el.classList.toggle('sel', sel);
     el.classList.toggle('hint', a === hintAct);
     const c = el.querySelector('.cost'); if (c && c.textContent !== cost) c.textContent = cost;
@@ -2310,10 +2442,20 @@ function act(a, el, team = ME) {
     if (r === 'money' && local) say('Not enough gold!');
     if (r !== 'ok') { no(); return; }
     if (local) snd('queue');
+  } else if (a === 'drones' || a === 'ships') { // only drones / only ships go raid (press again: they come back)
+    const dr = a === 'drones', key = dr ? 'droneAtk' : 'shipAtk';
+    if (!sd[key] && !groupHave(team, a)) { no(dr ? 'Make Drones first! 🚁' : 'Make a ship first! 🚢'); return; }
+    sd[key] = !sd[key];
+    if (local) {
+      if (sd[key]) { snd('attack'); toast(dr ? 'Drone attack! 🚁' : 'Ship attack! 🚢'); say(dr ? 'Drones, attack!' : 'Ships, attack!', { force: true, pitch: 0.85 }); }
+      else { snd('tap'); toast(dr ? 'Drones, come back! 🛡️' : 'Ships, come back! 🛡️'); }
+    }
   } else if (a === 'attack') {
+    sd.droneAtk = sd.shipAtk = false;
     const f = attackFlag(team); setFlag(f.x, f.y, true, team);
     if (local) { snd('attack'); toast('ATTACK! ⚔️'); say('Sir, yes sir! Attack!', { force: true, pitch: 0.8 }); }
   } else if (a === 'home') {
+    sd.droneAtk = sd.shipAtk = false;
     const h = homeSpot(team); setFlag(h.x, h.y, false, team);
     if (local) { snd('tap'); toast('Back home! 🛡️'); say('Back to base, sir!', { force: true }); }
   }
@@ -3221,7 +3363,7 @@ function netApply(m) {
   if (pend && NET.cmd.foe.flag) { const f = netMir('flag', NET.cmd.foe.flag, WW); if (Math.abs(f.x - G.flag.x) < 2 && Math.abs(f.y - G.flag.y) < 2) pend = NET.pend = 0; }
   const put = (sd, raw, mine) => {
     for (const k in raw) {
-      if (mine && (k === 'tool' || (pend && (k === 'flag' || k === 'attackMode')))) continue;
+      if (mine && (k === 'tool' || (pend && (k === 'flag' || k === 'attackMode')) || ((k === 'droneAtk' || k === 'shipAtk') && now < (NET.grpPend || 0)))) continue;
       sd[k] = netMir(k, raw[k], WW);
     }
   };
@@ -3344,6 +3486,11 @@ function netGuestTick(dt) {
     const _poof = poof;
     poof = function (...a) { return NET.laser && !NET.cap && netHosting() ? netHostOnly(() => _poof(...a)) : _poof(...a); };
   }
+  if (typeof bombLand === 'function') { // drone bombs + kamikaze: a boom for the screen whose drone it is, a grey puff for the other
+    const _bombLand = bombLand, _droneBoom = droneBoom;
+    bombLand = function (b) { if (!netHosting()) return _bombLand(b); netHostOnly(() => _bombLand(b)); netForGuest(() => _bombLand(b)); };
+    droneBoom = function (u, t) { if (!netHosting()) return _droneBoom(u, t); netHostOnly(() => _droneBoom(u, t)); netForGuest(() => _droneBoom(u, t)); };
+  }
   if (typeof onMadeDL === 'function') { // a drone pack: spawn once; "Grumpy Drones! Build a Laser" is per screen
     const _onMadeDL = onMadeDL;
     onMadeDL = function (u) {
@@ -3400,6 +3547,7 @@ function netGuestTick(dt) {
     if (netGuest() && team === ME && typeof a === 'string' && !a.startsWith('build:')) {
       if (G.paused || G.mode !== 'run') return;
       netSend({ t: 'act', a });
+      if (a === 'drones' || a === 'ships') NET.grpPend = performance.now() + 700; // keep my toggle until the host confirms
     }
     return _act(a, el, team);
   };
