@@ -185,7 +185,10 @@ const BEATS = { tank: 'robot', robot: 'plane', plane: 'tank' };
 const BEATEN_BY = { robot: 'tank', plane: 'robot', tank: 'plane' };
 const VS_BUILD = { robot: 0.6, tank: 1.6, plane: 1, boss: 2 };
 const AGGRO = 170, GUARD_AGGRO = 170, LEASH = 300;
-const QUEUE_MAX = 5, UNIT_CAP = 40;
+// Army limits. The enemy brain keeps QUEUE_MAX / UNIT_CAP (so battles stay as hard as before). A player
+// (me, and both sides in 2-player) is only stopped by gold: PLAYER_CAP is just a guard against a slideshow.
+const QUEUE_MAX = 5, UNIT_CAP = 40, PLAYER_QUEUE_MAX = 999, PLAYER_CAP = 300;
+const isPlayerTeam = team => team === 'me' || !!(G && G.vs);
 const SILLY = ['BONK!', 'POP!', 'Oopsie!', 'Bye-bye!', 'Boing!', 'Splat!', 'Zonk!'];
 // ----------------------- DRONES & LASERS: config (code lives in the DRONES & LASERS section) -----------------------
 // Drone: one purchase = a pack of UT.drone.pack small flying raiders. raider = prefers buildings + Diggers.
@@ -918,8 +921,9 @@ function queueUnit(team, type) {
   const cost = S.cost;
   if (SIDE(team).money < cost) return 'money';
   const src = srcs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
-  if (src.queue.length >= QUEUE_MAX) return 'full';
-  if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= UNIT_CAP) return 'full';
+  const player = isPlayerTeam(team);
+  if (src.queue.length >= (player ? PLAYER_QUEUE_MAX : QUEUE_MAX)) return 'full';
+  if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= (player ? PLAYER_CAP : UNIT_CAP)) return 'full';
   SIDE(team).money -= cost;
   src.queue.push(type);
   return 'ok';
@@ -2440,7 +2444,7 @@ function act(a, el, team = ME) {
     const r = queueUnit(team, t);
     if (r === 'lock') { no(`First build: ${BT[UT[t].from].name}`); return; }
     if (r === 'money' && local) say('Not enough gold!');
-    if (r !== 'ok') { no(); return; }
+    if (r !== 'ok') { no(r === 'full' ? 'Army is full! 🙂' : ''); return; }
     if (local) snd('queue');
   } else if (a === 'drones' || a === 'ships') { // only drones / only ships go raid (press again: they come back)
     const dr = a === 'drones', key = dr ? 'droneAtk' : 'shipAtk';
