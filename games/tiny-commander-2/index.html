@@ -21,6 +21,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
 @keyframes gpop{40%{transform:scale(1.12);background:#bbf7d0}}
 #money{color:#a16207;min-width:118px;justify-content:center;font-size:24px}
 #enemy{color:#b91c1c}
+#room{flex-direction:column;justify-content:center;gap:0;line-height:1.1;padding:0 12px}
+#room b{font-size:20px;font-weight:600;color:#0f766e}
+#room small{font-size:14px;color:#64748b}
+#room.full b{color:#b91c1c}
+#room.pop{animation:gpop .5s}
 .spacer{flex:1}
 #bar{position:absolute;left:0;right:0;bottom:0;height:112px;display:flex;justify-content:center;align-items:center;gap:7px;background:linear-gradient(#fde68a,#fbbf24);border-top:5px solid #f59e0b}
 .btn{position:relative;width:86px;height:90px;border:none;border-radius:18px;background:#fff;box-shadow:0 6px 0 #d97706;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;overflow:visible}
@@ -114,6 +119,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
     <div class="pill" id="goal"></div>
     <div class="spacer"></div>
     <div class="pill" id="enemy" title="Grumpy army">👾 0</div>
+    <div class="pill" id="room" title="Army rooms" style="display:none"></div>
     <div class="pill" id="money">💰 0</div>
     <button class="hbtn" id="spdBtn" title="Speed">⏩</button>
     <button class="hbtn" id="voiceBtn" title="Voice">🗣️</button>
@@ -233,6 +239,61 @@ MAPS.harbor = { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 568 }
   mines: [{ x: 510, y: 168, max: 1200 }, { x: 600, y: 330, max: 2000 }, { x: 690, y: 168, max: 1200 }],
   aiRowOff: 0, myZone: [150, 125, 315, 300], foeZone: [735, 125, 315, 300], valley: [470, 120, 260, 310], waveY: [190, 400],
   sea: { y: 458, top: 494, bot: 568, coast: { me: [230, 380, 530], foe: [970, 820, 670] } } };
+
+// ----- POWER PLANT: army room (teaches counting by 5s) -----
+// In missions with M.room, every helper a player has (Diggers and Engineers too; a drone pack takes UT.drone.pack)
+// needs a room: the command building gives ROOM.base rooms and each finished Power Plant ROOM.per more.
+// The enemy brain never uses rooms (it keeps UNIT_CAP), so battles stay as hard as before.
+BT.power = { hp: 60, cost: 80, time: 4, need: null, name: 'Power Plant' };
+const ROOM = { base: 10, per: 5 };
+BUILD_KINDS.splice(BUILD_KINDS.indexOf('barracks') + 1, 0, 'power');
+Object.assign(KEYS, { g: 'build:power' });
+const roomOn = () => !!(G && G.M.room);
+const roomPlants = team => teamBuildings(team, 'power').length;
+const roomOf = team => Math.min(PLAYER_CAP, ROOM.base + ROOM.per * roomPlants(team));
+const roomNeed = type => UT[type].pack || 1;
+// rooms taken = helpers on the field + helpers waiting in a building's queue
+function roomUsed(team) {
+  let n = 0;
+  for (const u of G.units) if (u.team === team && !u.dead) n++;
+  for (const b of G.builds) if (b.team === team && !b.dead) for (const t of b.queue) n += roomNeed(t);
+  return n;
+}
+// "🏰10 + 🔋5 + 🔋5 = 20"
+function roomSum(team) { return `🏰${ROOM.base}${` + 🔋${ROOM.per}`.repeat(roomPlants(team))} = ${roomOf(team)}`; }
+// a Make button said no because there is no room left: plain words only (failure must be boring)
+function roomFull(team, type) {
+  const room = roomOf(team), left = Math.max(0, room - roomUsed(team)), need = roomNeed(type);
+  if (room >= PLAYER_CAP) toast('Army is full! 🙂');
+  else if (left > 0 && need > left) { toast(`${UT[type].name} need ${need} rooms. You have ${left}.`); say(`${UT[type].name} need ${need} rooms!`); }
+  else { toast(`Room for ${room}. Build a Power Plant 🔋`); say(`Room for ${room}. Build a Power Plant!`); }
+}
+// a Power Plant finished: show the new sum where it stands and say the new number
+function roomGrew(b) {
+  const now = roomOf(b.team);
+  text(b.x, b.y - 105, `+${ROOM.per} rooms! ${now - ROOM.per} ➜ ${now}`, '#fde047', 22);
+  say(`Room for ${now}!`, { force: true });
+}
+// army full and no Power Plant on the way: point at the Power Plant button
+function roomHint() {
+  if (!roomOn() || !G.M.allowed.includes('build:power')) return null;
+  if (G.builds.some(b => b.team === ME && !b.dead && b.kind === 'power' && b.built < 1)) return null;
+  return roomUsed(ME) >= roomOf(ME) ? 'build:power' : null;
+}
+// Power Plant: a big battery with a face and a glowing bolt (drawn inside drawBuildingSprite's scaled space)
+function drawPowerSprite(c, col, dark, light, fl, t, lx) {
+  c.fillStyle = dark; rr(c, -10, -64, 20, 11, 3); c.fill();
+  c.fillStyle = col; rr(c, -27, -56, 54, 58, 13); c.fill();
+  c.strokeStyle = dark; c.lineWidth = 3; c.stroke();
+  c.fillStyle = light; rr(c, -19, -48, 38, 9, 4); c.fill();
+  eye(c, -11, -30, 6, lx); eye(c, 11, -30, 6, lx);
+  c.fillStyle = fl ? '#fff' : (Math.sin(t * 4) > 0 ? '#facc15' : '#fde047'); c.strokeStyle = '#a16207'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(4, -20); c.lineTo(-9, -6); c.lineTo(-1, -6); c.lineTo(-5, 6); c.lineTo(9, -10); c.lineTo(1, -10); c.lineTo(5, -20);
+  c.closePath(); c.fill(); c.stroke();
+}
+function roomHtml() {
+  return `<div class="rps"><div><span style="font-size:34px">🏰</span> = 10 rooms</div><div>each ${img('power')} = 5 more rooms</div></div>`;
+}
 
 // ======================= MISSIONS =======================
 // Training missions add ONE idea each and show only the buttons they need.
@@ -411,6 +472,24 @@ MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', 
   byId('boss').ai.navy = { dock: 110, ships: 3, subs: 3, cannons: 2, gap: 40, raid: 2, escort: 0, firstRaid: 220, raidGap: 90 };
   for (const id of ['goldrush', 'boss']) { const M = byId(id), intro = M.intro; M.intro = () => intro() + navyTipHtml(); }
 }
+// ----- POWER mission: 'power' training right after 'navy'; every Big Battle uses rooms -----
+MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'navy') + 1, 0,
+  { id: 'power', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Power Up', em: '🔋', sub: 'Room for more', color: '#16a34a', shadow: '#15803d',
+    room: true, allowed: ['build:refinery', 'build:barracks', 'build:power', 'make:harv', 'make:robot', 'flag'], start: 350, trickle: 1, foeHp: 0.8,
+    setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myB('barracks', 1, 3); myArmy('robot', 6); },
+    intro: () => `<p>Every helper needs a <b>room</b>! 🛏️</p>
+      <div class="row"><span style="font-size:52px">🏰</span><b style="font-size:26px">= 10 rooms</b><span class="arr">+</span>${img('power')}<b style="font-size:26px">= 5 more rooms</b></div>
+      <p>PANNA HQ has room for <b>10</b> helpers. Each <b>Power Plant</b> 🔋 gives <b>5</b> more!</p>
+      <div class="row" style="font-size:30px;font-weight:700;color:#0f766e">🏰 + 🔋 + 🔋 = 10 + 5 + 5 = 20</div>`,
+    steps: [
+      { text: 'Make Robots: fill 10 rooms', btn: 'make:robot', check: g => roomUsed('me') >= roomOf('me'), prog: g => `👥 ${roomUsed('me')}/${roomOf('me')}` },
+      { text: 'Full! Build a Power Plant 🔋', btn: 'build:power', check: g => hasBuilt('me', 'power') },
+      { text: 'Make room for 20', btn: 'build:power', check: g => roomOf('me') >= 20, prog: g => roomSum('me') },
+      { text: 'Stop the Grumpy Bots!', waves: [['robot', 'robot', 'robot', 'robot'], ['robot', 'robot', 'robot', 'robot', 'robot', 'robot']] },
+    ] });
+MISSIONS.find(M => M.id === 'navy').tease = 'Next: Power Plants! 🔋';
+{ const gb = MISSIONS.find(M => M.id === 'goldbase'), intro = gb.intro; gb.intro = () => intro() + roomHtml(); }
+for (const M of MISSIONS) if (M.kind === 'battle') M.room = true;
 for (const M of MISSIONS) if (M.kind === 'battle') { M.steps = [{ text: 'Knock down the Grumpy Fort!', check: g => g.fort.dead }]; M.map = M.map || 'big'; M.fortHp = M.fortHp || 300; }
 // n = 1-based position in the list (used for menus, "next", unlocks). Saves are keyed by the stable id.
 MISSIONS.forEach((M, i) => { M.n = i + 1; });
@@ -672,7 +751,8 @@ function drawBuildingSprite(c, kind, team, x, y, s, flash, t) {
     eye(c, 17, -40, 4.5, lx); eye(c, 27, -40, 4.5, lx);
     c.save(); c.translate(22, -72); c.rotate(t * 3); c.strokeStyle = '#475569'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.stroke(); c.restore();
-  } else if (kind === 'dock') drawDockSprite(c, col, dark, light, flash > 0, t, lx);
+  } else if (kind === 'power') drawPowerSprite(c, col, dark, light, flash > 0, t, lx);
+  else if (kind === 'dock') drawDockSprite(c, col, dark, light, flash > 0, t, lx);
   c.restore();
 }
 function drawCommand(c, b, t) {
@@ -773,7 +853,7 @@ function buildIcons() {
   ICON.eng = makeIcon(c => drawUnit(c, 'eng', 'me', 50, 74, 0, 0, 1.45, 0, true));
   ICON.harv = makeIcon(c => drawTruck(c, 50, 56, 1.6, 1, 50, 'me', 0));
   ICON.tower = makeIcon(c => drawTowerSprite(c, 50, 76, 0.9, 0, 0, 'me'));
-  for (const k of ['refinery', 'barracks', 'factory', 'airfield']) ICON[k] = makeIcon(c => drawBuildingSprite(c, k, 'me', 50, 72, 0.95, 0, 0));
+  for (const k of ['refinery', 'barracks', 'factory', 'airfield', 'power']) ICON[k] = makeIcon(c => drawBuildingSprite(c, k, 'me', 50, 72, 0.95, 0, 0));
   ICON.gold = makeIcon(c => drawMine(c, { x: 50, y: 50, gold: 1, max: 1 }, 0));
   buildIconsDL();
   buildNavyIcons();
@@ -923,7 +1003,8 @@ function queueUnit(team, type) {
   const src = srcs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
   const player = isPlayerTeam(team);
   if (src.queue.length >= (player ? PLAYER_QUEUE_MAX : QUEUE_MAX)) return 'full';
-  if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= (player ? PLAYER_CAP : UNIT_CAP)) return 'full';
+  if (player && roomOn()) { if (roomUsed(team) + roomNeed(type) > roomOf(team)) return 'room'; }
+  else if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= (player ? PLAYER_CAP : UNIT_CAP)) return 'full';
   SIDE(team).money -= cost;
   src.queue.push(type);
   return 'ok';
@@ -994,7 +1075,7 @@ function updBuilding(b, dt) {
 function onBuilt(b) {
   if (b.team !== 'me' && !G.vs) return;
   snd('built'); text(b.x, b.y - 80, 'Ready! 🎉', '#fff', 22); poof(b.x, b.y - 30, '#93c5fd', 10);
-  say('Construction complete!', { force: true });
+  if (b.kind === 'power' && roomOn()) roomGrew(b); else say('Construction complete!', { force: true });
   if (b.kind === 'refinery') { spawnUnit(b.team, 'harv', b.x + (b.team === 'me' ? 36 : -36), b.y); text(b.x, b.y - 105, 'Free Digger!', '#fde047', 20); }
 }
 function shoot(b, dt, ox, oy, gun) {
@@ -1326,6 +1407,7 @@ function waveProg(st) {
 }
 function currentStep() { const st = G.M.steps; return st[Math.min(G.goal, st.length - 1)]; }
 function currentHint() {
+  const rh = roomHint(); if (rh) return rh;
   if (G.goal >= G.M.steps.length) return null;
   const st = G.M.steps[G.goal];
   if (!st.waves) return st.btn || null;
@@ -2392,7 +2474,7 @@ function refreshBar() {
       if (pending) prog = pending.built;
     } else if (a.startsWith('make:')) {
       const t = a.slice(5), ut = UT[t];
-      lock = !canMake(t, ME); cost = '💰' + ut.cost; off = sd.money < ut.cost;
+      lock = !canMake(t, ME); cost = '💰' + ut.cost; off = sd.money < ut.cost || (roomOn() && roomUsed(ME) + roomNeed(t) > roomOf(ME));
       lbl = lock ? '🔒 ' + BT[ut.from].name : ut.name;
       for (const b of G.builds) if (b.team === ME && !b.dead) {
         q += b.queue.filter(x => x === t).length;
@@ -2414,6 +2496,16 @@ function refreshHud() {
   $('#money').textContent = '💰 ' + Math.floor(SIDE(ME).money);
   const army = G.units.filter(u => u.team === otherTeam(ME) && isCombat(u)).length;
   $('#enemy').textContent = '👾 ' + army;
+  const rm = $('#room');
+  rm.style.display = roomOn() ? 'flex' : 'none';
+  if (roomOn()) {
+    const room = roomOf(ME), used = roomUsed(ME), np = roomPlants(ME);
+    const h = `<b>👥 ${used} / ${room}</b><small>🏰${ROOM.base}${np ? ' + ' + (np <= 8 ? '🔋'.repeat(np) : '🔋×' + np) : ''}</small>`;
+    if (rm._h !== h) { rm._h = h; rm.innerHTML = h; }
+    rm.classList.toggle('full', used >= room);
+    if (rm._g === G && room > rm._room) { rm.classList.remove('pop'); void rm.offsetWidth; rm.classList.add('pop'); }
+    rm._g = G; rm._room = room;
+  }
   const st = currentStep(), n = G.M.steps.length;
   const prog = st.prog ? st.prog(G) : st.waves ? waveProg(st) : '';
   const goal = G.M.kind === 'battle' ? `${G.M.em} ${G.M.name} · 🎯 ${st.text}`
@@ -2444,6 +2536,7 @@ function act(a, el, team = ME) {
     const r = queueUnit(team, t);
     if (r === 'lock') { no(`First build: ${BT[UT[t].from].name}`); return; }
     if (r === 'money' && local) say('Not enough gold!');
+    if (r === 'room') { if (local) { nope(el); roomFull(team, t); } return; }
     if (r !== 'ok') { no(r === 'full' ? 'Army is full! 🙂' : ''); return; }
     if (local) snd('queue');
   } else if (a === 'drones' || a === 'ships') { // only drones / only ships go raid (press again: they come back)
@@ -2552,7 +2645,7 @@ $('#spdBtn').onclick = () => { if (!G) return; G.speed = G.speed === 1 ? 2 : 1; 
 $('#voiceBtn').onclick = () => { SAVE.voice = !SAVE.voice; save(); refreshHud(); snd('tap'); if (SAVE.voice) say('Sir, yes sir!', { force: true }); else try { speechSynthesis.cancel(); } catch (e) { /* */ } };
 $('#muteBtn').onclick = () => { SAVE.mute = !SAVE.mute; save(); refreshHud(); snd('tap'); };
 
-function toast(s) { const el = $('#toast'); el.textContent = s; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+function toast(s) { const el = $('#toast'); el.textContent = s; el.style.fontSize = String(s).length > 22 ? '38px' : ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function showCard(html, btns) {
   const o = $('#overlay');
   o.innerHTML = `<div class="card">${html}<div class="cbtns">${btns.map((b, i) => `<button class="cbtn ${b.cls || ''}" data-i="${i}">${b.t}</button>`).join('')}</div></div>`;
@@ -2641,7 +2734,7 @@ function showMenu() {
 //    spawning switched off) and sends the result to the guest only. G.sinks travels as an effect array, not entities.
 //  * Transport: PeerJS (WebRTC data channel, free PeerJS cloud signalling, loaded lazily on "Play Together") or a
 //    BroadcastChannel when the URL has ?net=local (two tabs of one browser). Both use netWrap(): send/onMessage/onClose.
-const NET_V = 1;
+const NET_V = 2;
 const NET_PREFIX = 'tc2-pz-';
 const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const NET_LOCAL = /[?&]net=local\b/.test(location.search);
@@ -2682,7 +2775,7 @@ const NET = {
   cap: false, gq: {}, gview: {}, gNavyT: {}, navyMult: undefined, laser: null, laserKill: null,
 };
 // The 2-player battle. Not in MISSIONS (so menus, unlocks and "Next" are untouched); started by netNewGame().
-const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '👨👧', map: 'big', allowed: ALL, start: 300, trickle: 2, foeHp: 1, fortHp: 400,
+const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '👨👧', map: 'big', allowed: ALL, room: true, start: 300, trickle: 2, foeHp: 1, fortHp: 400,
   steps: [{ text: 'Knock down the other base!', check: () => false }],
   setup: () => {
     G.vs = true; G.ai.money = VS_MISSION.start; G.ai.lastAlert = -99; G.ai.slot = 0;
