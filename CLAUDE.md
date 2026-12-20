@@ -94,7 +94,7 @@ play-zone/
 
 ## Deployment
 
-- **Target**: Cloudflare Pages (GitHub-connected for auto-deploy on push)
+- **Target**: Cloudflare Pages, Direct Upload via `wrangler`. Pushing to GitHub does NOT deploy. See "Git & Deployment" below.
 - The `_headers` file must include `Permissions-Policy` for camera access on all game pages.
 - Also works locally via `file://` (if MediaPipe loading follows the globals pattern above).
 
@@ -103,7 +103,7 @@ play-zone/
 1. Each game lives in `games/<name>/index.html`.
 2. Test locally by opening the HTML file directly in a browser.
 3. The Play Zone hub (`index.html`) links to all games.
-4. Push to GitHub → Cloudflare Pages auto-deploys.
+4. Commit and push to GitHub, then deploy a clean copy with the command in "Git & Deployment" (a push alone does not deploy).
 5. When adding a new game, also update the hub's game list.
 
 ## Tile-Based Maze Games (Pac-Chomp Lessons)
@@ -138,7 +138,17 @@ play-zone/
 
 - **GitHub account**: `jaitips` (SSH key configured)
 - **Remote**: `git@github.com:jaitips/panna-games.git`
-- **Cloudflare deploy command**: `wrangler pages deploy /Users/sutthichai/workplace/personal/panna-games --project-name panna-games --branch main --commit-dirty=true`
+- **Cloudflare deploy: always from a clean copy of the committed files.** Never deploy the repo folder itself. `wrangler pages deploy` uploads everything in the folder except `.git`, `node_modules`, `.DS_Store` and `.wrangler`, so it would publish `.claude/` (local settings, agent worktrees) and any untracked files. Commit first, then:
+  ```sh
+  REPO=/Users/sutthichai/workplace/personal/panna-games
+  DEP=$(mktemp -d) && git -C "$REPO" archive main | tar -x -C "$DEP" && \
+  wrangler pages deploy "$DEP" --project-name panna-games --branch main \
+    --commit-hash "$(git -C "$REPO" rev-parse main)" \
+    --commit-message "$(git -C "$REPO" log -1 --format=%s main)" --commit-dirty=true
+  ```
+  - Only committed files go live. A new game must be committed before deploying.
+  - If wrangler says "Not logged in", run `wrangler login` (it opens the browser).
+  - Verify: `curl -sL https://panna-games.pages.dev/games/<name>/ | cmp - "$REPO/games/<name>/index.html"`. Pages redirects `.../index.html` to `.../`.
 - **Live URL**: `https://panna-games.pages.dev/`
 
 ## Testing with agent-browser
