@@ -153,7 +153,7 @@ const MAPS = {
     sea: { y: 965, top: 1005, bot: 1190, coast: { me: [330, 600, 870], foe: [2070, 1800, 1530] } } },
 };
 const MAP = {};
-function setMap(name) { Object.assign(MAP, MAPS[name]); MAP.name = name; }
+function setMap(name) { for (const k of Object.keys(MAP)) delete MAP[k]; Object.assign(MAP, MAPS[name]); MAP.name = name; } // clean first: big-map-only keys (sea, powerPark) must not stay
 setMap('small');
 // where each team's army marches when it presses ATTACK (the other team's command building)
 const attackFlag = (team = 'me') => team === 'me' ? { x: MAP.fort.x - 70, y: MAP.fort.y } : { x: MAP.hq.x + 70, y: MAP.hq.y };
@@ -246,6 +246,12 @@ MAPS.harbor = { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 568 }
 // The enemy brain never uses rooms (it keeps UNIT_CAP), so battles stay as hard as before.
 BT.power = { hp: 60, cost: 80, time: 4, need: null, name: 'Power Plant' };
 const ROOM = { base: 10, per: 5 };
+// POWER PARK (big map): 20 extra build spots that only Power Plants can use, so a rich base can keep growing:
+// a strip above and below the main grid, and spots above and below the HQ. [x, row] for 'me' (a building stands at
+// row + 28, like the main grid); the foe's are mirrored (WW - x). powerZones = the yellow patches drawn under them.
+MAPS.big.powerPark = [...MAPS.big.pcols.map(x => [x, 210]), ...MAPS.big.pcols.map(x => [x, 850]),
+  ...[210, 290, 690, 770, 850].flatMap(r => [[64, r], [140, r]])];
+MAPS.big.powerZones = [[198, 176, 372, 72], [198, 832, 372, 66], [26, 176, 150, 160], [26, 664, 150, 234]];
 BUILD_KINDS.splice(BUILD_KINDS.indexOf('barracks') + 1, 0, 'power');
 Object.assign(KEYS, { g: 'build:power' });
 const roomOn = () => !!(G && G.M.room);
@@ -912,6 +918,10 @@ function renderBG() {
   c.fillStyle = 'rgba(59,130,246,.10)'; rr(c, ...MAP.myZone, 30); c.fill();
   c.fillStyle = 'rgba(239,68,68,.10)'; rr(c, ...MAP.foeZone, 30); c.fill();
   c.fillStyle = 'rgba(234,179,8,.13)'; rr(c, ...MAP.valley, 40); c.fill();
+  for (const [x, y, w, h] of MAP.powerZones || []) for (const zx of [x, WW - x - w]) { // Power Park (Power Plants only)
+    c.fillStyle = 'rgba(250,204,21,.16)'; rr(c, zx, y, w, h, 24); c.fill();
+    c.globalAlpha = 0.35; c.font = FONT(20); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🔋', zx + 16, y + 16); c.globalAlpha = 1;
+  }
   let seed = 23; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const n = Math.round(70 * (WW * MAP.WH) / (1200 * 700));
   for (let i = 0; i < n; i++) {
@@ -1849,6 +1859,7 @@ function buildCells(team, kind) {
   }
   const cells = [];
   for (const x of COLS(team)) for (const r of MAP.rows) cells.push([x, r]);
+  if (kind === 'power' && MAP.powerPark) for (const [x, r] of MAP.powerPark) cells.push([team === 'me' ? x : MAP.WW - x, r]);
   return cells;
 }
 function cellOk(team, kind, col, row) { return buildCells(team, kind).some(([x, r]) => x === col && r === row); }
