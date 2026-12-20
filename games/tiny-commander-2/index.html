@@ -2348,6 +2348,7 @@ function draw(dt) {
   }
   for (const m of G.mines) drawMine(ctx, m, t);
   for (const p of G.peels || []) if (p.k >= 1) drawPeel(ctx, p);
+  for (const s of G.spies || []) if (s.team === ME && s.st === 'go') drawTreasureX(ctx, s, t);
   // flag
   if (G.M.allowed.includes('make:robot')) drawFlag(ctx, SIDE(ME).flag.x, SIDE(ME).flag.y, t);
   // depth-sorted world
@@ -2424,7 +2425,10 @@ function drawMinimap(t) {
     if (u.type === 'harv' || u.type === 'eng') c.fillStyle = u.team === 'me' ? '#fde047' : '#d6d3d1';
     circ(c, x + u.x * sx, y + u.y * sy, u.type === 'boss' ? 3.5 : 2); c.fill();
   }
-  for (const s of G.spies || []) if (s.team === ME) { c.fillStyle = '#a855f7'; circ(c, x + s.x * sx, y + s.y * sy, 3); c.fill(); }
+  for (const s of G.spies || []) if (s.team === ME) {
+    c.fillStyle = '#a855f7'; circ(c, x + s.x * sx, y + s.y * sy, 3); c.fill();
+    if (s.st === 'go') { c.strokeStyle = '#dc2626'; c.lineWidth = 2; const X = x + s.tx * sx, Y = y + s.ty * sy; c.beginPath(); c.moveTo(X - 3, Y - 3); c.lineTo(X + 3, Y + 3); c.moveTo(X + 3, Y - 3); c.lineTo(X - 3, Y + 3); c.stroke(); }
+  }
   const mf = SIDE(ME).flag; c.fillStyle = SIDE(ME).attackMode ? '#f97316' : '#2563eb'; c.fillRect(x + mf.x * sx - 1, y + (mf.y - 12) * sy - 4, 2, 8);
   for (const p of G.pings) {
     const k = (G.anim - p.t) % 1;
@@ -3817,19 +3821,19 @@ function updMines(dt) {
 }
 // SECRET SPY (2-player Kid boost only): the boosted player gets a sneaky spy hiding in a cardboard box. Only its owner
 // ever sees it: the other screen never draws it, and nothing can shoot it (it lives in G.spies, not G.units).
-//  * Yoink run: it tiptoes to the other player's Gold Bank, hides SPY.hide s, steals up to SPY.loot of their gold and
-//    always brings SPY.loot home (so a broke opponent never makes the spy come home empty-handed).
+//  * Treasure hunt: it tiptoes to a secret X in the middle of the map (a new random spot each trip, drawn only for the
+//    owner), digs SPY.dig s, finds a chest and carries SPY.loot gold home. Nobody loses gold: the spy finds, never takes.
 //  * Banana trap: when enemy land units come near the owner's buildings, PEEL.n banana peels fly out at them
 //    (G.peels, seen on both screens). A unit that gets one slips for PEEL.slip s: spins, can't move or shoot.
 // Per-screen feedback: spyFx() tags new texts/particles with .side = the team whose screen shows them (draw skips the
 // others, the guest gets .side mirrored) and routes sounds/toasts/voice there with netWith(team).
-const SPY = { spd: 130, loot: 150, hide: 3, rest: 4, first: 15 };
+const SPY = { spd: 130, loot: 150, dig: 4, rest: 4, first: 15 };
 const PEEL = { r: 300, reach: 560, n: 5, cd: 25, slip: 3, life: 40, fly: 0.6, step: 24 }; // r = trigger distance, reach = who gets a peel
 NET_LERP.add('pz'); // a flying peel's height glides on the guest like x/y
 Object.assign(SFX, {
   mole: () => { tone(220, 0.14, 'triangle', 0.1, 2.2); tone(330, 0.14, 'triangle', 0.08, 2, 0.12); },
   tada: () => [784, 988, 1319].forEach((f, i) => tone(f, 0.16, 'triangle', 0.1, 1, i * 0.09)),
-  yoink: () => { tone(260, 0.16, 'square', 0.05, 3.2); tone(1100, 0.08, 'triangle', 0.07, 1, 0.16); },
+  treasure: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.12, 'triangle', 0.09, 1, i * 0.07)),
   slip: () => { tone(1300, 0.4, 'sine', 0.09, 0.25); tone(500, 0.12, 'triangle', 0.07, 1, 0.38); },
 });
 const cmdOf = team => team === 'me' ? G.hq : G.fort;
@@ -3845,32 +3849,38 @@ function spyInit(team) {
   const [x, y] = spyHome(team);
   G.spies.push({ ent: 'spy', team, x, y, face: team === 'me' ? 1 : -1, st: 'rest', t: SPY.first, carry: 0, anim: 0, trips: 0, peelT: 5, tx: x, ty: y });
 }
+// a new secret X for each trip: somewhere in the middle valley, not on top of a gold mine
+function treasureSpot() {
+  const [vx, vy, vw, vh] = MAP.valley;
+  let x = 0, y = 0;
+  for (let i = 0; i < 12; i++) {
+    x = vx + 40 + Math.random() * (vw - 80); y = vy + 40 + Math.random() * (vh - 80);
+    if (G.mines.every(m => Math.hypot(m.x - x, m.y - y) > 90)) break;
+  }
+  return [x, Math.min(y, landY1() - 20)];
+}
 function updSpy(s, dt) {
   s.anim += dt;
   updPeelTrap(s, dt);
-  const foe = otherTeam(s.team), dir = s.team === 'me' ? 1 : -1;
   if (s.st === 'rest') {
     s.t -= dt; if (s.t > 0) return;
-    const banks = teamBuildings(foe, 'refinery'), goal = banks.length ? nearest(s, banks) : cmdOf(foe);
-    s.tx = goal.x - dir * 46; s.ty = goal.y + 24; s.st = 'go';
-    if (!s.trips) spyFx(s.team, () => { toast('🕵️ Psst! Your Secret Spy sneaks out!'); say('Psst! Secret spy, go get the gold!', { force: true, pitch: 1.25 }); });
+    [s.tx, s.ty] = treasureSpot(); s.st = 'go';
+    if (!s.trips) spyFx(s.team, () => { toast('🕵️ Psst! Your Secret Spy is off to find treasure!'); say('Psst! Secret spy, go find the treasure!', { force: true, pitch: 1.25 }); });
     return;
   }
   if (s.st === 'go' || s.st === 'back') {
     if (!moveTo(s, s.tx, s.ty, SPY.spd, dt, 6)) return;
-    if (s.st === 'go') { s.st = 'hide'; s.t = SPY.hide; return; }
-    const got = s.carry; // home with the loot
+    if (s.st === 'go') { s.st = 'dig'; s.t = SPY.dig; return; }
+    const got = s.carry; // home with the treasure
     SIDE(s.team).money += got; s.carry = 0; s.trips++;
-    spyFx(s.team, () => { text(s.x, s.y - 56, `+${got}💰 Spy gold!`, '#fde047', 24); poof(s.x, s.y - 30, '#facc15', 8); snd('coin'); });
+    spyFx(s.team, () => { text(s.x, s.y - 56, `+${got}💰 Treasure!`, '#fde047', 24); poof(s.x, s.y - 30, '#facc15', 8); snd('coin'); });
     s.st = 'rest'; s.t = SPY.rest;
     return;
   }
-  if (s.st === 'hide') {
+  if (s.st === 'dig') {
     s.t -= dt; if (s.t > 0) return;
-    const fs = SIDE(foe), take = Math.min(Math.max(0, Math.floor(fs.money)), SPY.loot);
-    fs.money -= take; s.carry = SPY.loot;
-    spyFx(s.team, () => { text(s.x, s.y - 58, 'YOINK! 🤫', '#fde047', 28); sparks(s.x, s.y - 24, '#fde047', 8); snd('yoink'); say('Yoink!', { pitch: 1.5 }); });
-    if (take > 0) spyFx(foe, () => { text(s.x, s.y - 58, `-${take}💰 Huh?`, '#fecaca', 22); toast('🤔 Huh? Some gold went missing!'); });
+    s.carry = SPY.loot;
+    spyFx(s.team, () => { text(s.x, s.y - 60, 'TREASURE! 🎉', '#fde047', 28); poof(s.x, s.y - 24, '#facc15', 12); snd('treasure'); say('Treasure!', { pitch: 1.4 }); });
     [s.tx, s.ty] = spyHome(s.team); s.st = 'back';
   }
 }
@@ -3918,9 +3928,16 @@ function slipUnit(u) {
 // cardboard box with peeking eyes and tiptoeing feet (the box is the disguise); 💰 on top while carrying loot
 function drawSpy(c, s, t) {
   const walk = s.st === 'go' || s.st === 'back', face = s.face || 1;
-  const bob = walk ? Math.abs(Math.sin(t * 11)) * 3 : 0, shake = s.st === 'hide' ? Math.sin(t * 38) * 1.5 : 0;
+  const dig = s.st === 'dig', bob = walk ? Math.abs(Math.sin(t * 11)) * 3 : 0, shake = dig ? Math.sin(t * 38) * 1.5 : 0;
   c.save(); c.translate(s.x + shake, s.y);
   c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 2, 22, 6); c.fill();
+  if (dig) { // digging: a dirt hole and clods flying out both sides
+    c.fillStyle = '#5b3a24'; ell(c, 0, 3, 26, 7); c.fill();
+    for (let i = 0; i < 4; i++) {
+      const ph = (t * 1.8 + i / 4) % 1, sd = i % 2 ? 1 : -1;
+      c.fillStyle = '#7c5a3a'; circ(c, sd * (18 + ph * 26), -Math.sin(Math.PI * ph) * 34, 3.5 - ph * 1.5); c.fill();
+    }
+  }
   if (walk) for (const i of [-1, 1]) {
     const ph = Math.sin(t * 11 + (i > 0 ? Math.PI : 0));
     c.fillStyle = '#1e293b'; ell(c, i * 9 + ph * 3 * face, 1 - Math.max(0, ph) * 4, 5.5, 3); c.fill();
@@ -3936,9 +3953,29 @@ function drawSpy(c, s, t) {
     c.fillStyle = '#111'; circ(c, ex + face * 1.4, -22, 1.7); c.fill();
   }
   c.fillStyle = s.team === 'me' ? '#3b82f6' : '#ef4444'; circ(c, 13, -9, 4); c.fill(); // team sticker
-  c.font = FONT(s.carry > 0 ? 24 : 18); c.textAlign = 'center'; c.textBaseline = 'middle';
-  if (s.carry > 0) c.fillText('💰', 0, -48 + Math.sin(t * 6) * 2);
-  else if (s.st === 'hide') c.fillText('🤫', 0, -48 + Math.sin(t * 4) * 2);
+  if (s.carry > 0) drawChest(c, 0, -38 + Math.sin(t * 6) * 1.5, t);
+  else if (dig) { c.font = FONT(18); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⛏️', 0, -48 + Math.sin(t * 14) * 3); }
+  c.restore();
+}
+// a little treasure chest (bottom centre at x, y) with a twinkle
+function drawChest(c, x, y, t) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#92400e'; rr(c, -12, -12, 24, 12, 2); c.fill(); // box
+  c.fillStyle = '#b45309'; c.beginPath(); c.moveTo(-12, -12); c.quadraticCurveTo(0, -22, 12, -12); c.closePath(); c.fill(); // round lid
+  c.fillStyle = '#facc15'; c.fillRect(-12, -13, 24, 2.5); c.fillRect(-2, -18, 4, 18); // gold bands
+  c.fillStyle = '#fde047'; rr(c, -3, -10, 6, 5, 1); c.fill(); // lock
+  c.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 6) * 0.5})`; starShape(c, 9, -18, 4);
+  c.restore();
+}
+// the secret X the spy is heading for (only its owner sees it)
+function drawTreasureX(c, s, t) {
+  const p = 1 + Math.sin(t * 5) * 0.08;
+  c.save(); c.translate(s.tx, s.ty); c.scale(p, p * 0.7);
+  c.lineCap = 'round';
+  for (const [w, col] of [[11, 'rgba(127,29,29,.35)'], [7, '#dc2626']]) {
+    c.lineWidth = w; c.strokeStyle = col;
+    c.beginPath(); c.moveTo(-14, -14); c.lineTo(14, 14); c.moveTo(14, -14); c.lineTo(-14, 14); c.stroke();
+  }
   c.restore();
 }
 function drawPeel(c, p) {
