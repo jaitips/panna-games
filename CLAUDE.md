@@ -31,6 +31,8 @@ play-zone/
 │   ├── land-the-rocket/index.html     ← Rocket Lab sequel: 2D canvas lander, 5 worlds (pad/ship/volcano/Moon/Mars), touch-follow + keys
 │   ├── pop-the-daddy/index.html       ← Minesweeper-style balloon hunt with hot/cold radar (hand-dwell or tap)
 │   └── tiny-commander-2/index.html    ← kid RTS: gold, base building, drones/lasers, navy; live 2-device VS via PeerJS (host-authoritative, guest view mirrored)
+│                                        Gold Mole refills an empty mine after 20s; VS Kid boost (+50% gold, stronger HQ) adds a Secret Spy only its owner sees:
+│                                        digs up treasure at a secret X (never steals) and throws banana peels that make attackers slip
 ├── shared/                 ← shared assets (icons, thumbnails)
 ├── _headers                ← Cloudflare Pages headers for camera permissions
 ├── CLAUDE.md               ← this file
