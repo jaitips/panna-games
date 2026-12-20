@@ -819,21 +819,49 @@ function drawCommand(c, b, t) {
   hpBar(c, b.x, b.y - 172, 90, r, 10);
 }
 function drawMine(c, m, t) {
-  const k = m.gold / m.max, big = m.max > 1500 ? 1.3 : 1;
+  const mole = m.mole > 0, p = mole ? clamp(1 - m.mole / MOLE.time, 0, 1) : 0; // p = how far the Gold Mole has dug
+  const k = mole ? p : m.gold / m.max, big = m.max > 1500 ? 1.3 : 1;
   c.save(); c.translate(m.x, m.y);
   c.fillStyle = '#a8a29e'; ell(c, 0, 10, 40 * big, 14 * big); c.fill();
   c.fillStyle = '#78716c'; ell(c, 0, 8, 34 * big, 10 * big); c.fill();
   const nug = [[-18, 2, 11], [0, -8, 15], [18, 2, 11], [-8, 6, 9], [10, 7, 8], [-2, -18, 9]];
-  const n = Math.ceil(nug.length * k);
+  const n = mole ? 0 : Math.ceil(nug.length * k); // while the mole digs, the orange bar shows the gold coming back
   for (let i = 0; i < n; i++) {
     const [dx, dy, s] = nug[i];
     c.fillStyle = i % 2 ? '#fbbf24' : '#facc15'; c.beginPath();
     c.moveTo(dx * big, (dy - s) * big); c.lineTo((dx + s * 0.75) * big, dy * big); c.lineTo(dx * big, (dy + s * 0.55) * big); c.lineTo((dx - s * 0.75) * big, dy * big); c.closePath(); c.fill();
     c.fillStyle = 'rgba(255,255,255,.5)'; circ(c, (dx - s * 0.2) * big, (dy - s * 0.35) * big, 2); c.fill();
   }
-  if (k > 0) { c.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 5 + m.x) * 0.5})`; starShape(c, 10 * big, -22 * big, 5); }
+  if (k > 0 && !mole) { c.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(t * 5 + m.x) * 0.5})`; starShape(c, 10 * big, -22 * big, 5); }
+  if (mole) drawMole(c, t + m.x * 0.01, big);
   c.restore();
-  if (k < 1) hpBar(c, m.x, m.y + 30 * big, 50, k, 5, '#facc15');
+  if (k < 1) hpBar(c, m.x, m.y + 30 * big, 50, k, 5, mole ? '#d97706' : '#facc15');
+}
+// the Gold Mole: pops out of its hole in a hard hat (up most of the time, ducks now and then), dirt flying
+function drawMole(c, t, big) {
+  const ms = 1.25 * big, up = clamp(0.35 + Math.sin(t * 2.4) * 1.2, 0, 1), y0 = 10 * big;
+  c.save();
+  c.fillStyle = '#3f2a1d'; ell(c, 0, y0, 20 * big, 7 * big); c.fill(); // hole
+  for (let i = 0; i < 3; i++) {
+    const ph = (t * 1.6 + i / 3) % 1, a = (i - 1) * 0.9;
+    c.fillStyle = '#7c5a3a'; circ(c, Math.sin(a) * 38 * ph * big, y0 - Math.sin(Math.PI * ph) * 40 * big, (3.5 - ph * 1.5) * big); c.fill();
+  }
+  c.beginPath(); c.rect(-40 * big, -80 * big, 80 * big, y0 + 83 * big); c.clip(); // only the part above the hole shows
+  c.translate(0, y0 + (15 - 26 * up) * ms); c.scale(ms, ms);
+  c.fillStyle = '#7c4a2d'; ell(c, 0, 0, 13, 14); c.fill(); // head
+  c.fillStyle = '#a0694a'; ell(c, 0, 5, 8, 6); c.fill(); // muzzle
+  c.fillStyle = '#f9a8d4'; ell(c, -11, 10, 4.5, 3.2); c.fill(); ell(c, 11, 10, 4.5, 3.2); c.fill(); // paws on the rim
+  c.strokeStyle = '#1e293b'; c.lineWidth = 1.6; // happy closed eyes
+  for (const ex of [-5, 5]) { c.beginPath(); c.arc(ex, -2, 2.6, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+  c.fillStyle = '#f472b6'; circ(c, 0, 3, 3.6); c.fill(); // nose
+  c.fillStyle = '#fff'; c.fillRect(-2.2, 6.4, 2, 3); c.fillRect(0.4, 6.4, 2, 3); // teeth
+  c.strokeStyle = 'rgba(30,41,59,.55)'; c.lineWidth = 1;
+  for (const sx of [-1, 1]) for (const dy of [-1, 2]) { c.beginPath(); c.moveTo(sx * 5, 4); c.lineTo(sx * 15, 4 + dy * 2); c.stroke(); }
+  c.fillStyle = '#f97316'; c.strokeStyle = '#9a3412'; c.lineWidth = 1.4; // orange hard hat
+  c.beginPath(); c.arc(0, -8, 11, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+  rr(c, -15, -9, 30, 4, 2); c.fill(); c.stroke();
+  c.fillStyle = `rgba(254,249,195,${0.75 + Math.sin(t * 8) * 0.25})`; circ(c, 0, -14, 3.6); c.fill(); // head lamp
+  c.restore();
 }
 
 // ======================= ICONS =======================
@@ -927,6 +955,7 @@ function newGame(n, skipIntro) {
     vs: false, // true in a 2-player game: the 'foe' team is a human, not the enemy brain
     slot: 0, made: { robot: 0, tank: 0, plane: 0, eng: 0 }, goal: 0, alertT: 0, lastAlert: -99, shake: 0, hint: null,
     collected: 0, flagMoved: false, pings: [], waveIdx: -1, waveT: 0, nextWave: null,
+    spies: [], peels: [], // Secret Spy + its banana peels (2-player Kid boost only, see GOLD MOLE & SECRET SPY)
   };
   G.hq = addBuilding('me', 'hq', MAP.hq.x, MAP.hq.y, true);
   G.fort = null;
@@ -1027,7 +1056,9 @@ function update(dt) {
     G.t += dt;
     G.money += G.M.trickle * dt * (G.boost || 1);
     G.ai.money += (G.vs ? G.M.trickle * (G.ai.boost || 1) : 1) * dt;
-    for (const m of G.mines) m.gold = Math.min(m.max, m.gold + MINE_REGROW * dt);
+    updMines(dt);
+    for (const s of G.spies || []) updSpy(s, dt);
+    if (G.peels && G.peels.length) updPeels(dt);
     for (const b of G.builds) if (!b.dead) updBuilding(b, dt);
     for (const u of G.units) if (!u.dead) { if (u.type === 'harv') updHarv(u, dt); else if (u.type === 'eng') updEng(u, dt); else if (isNaval(u)) updShip(u, dt); else updCombat(u, dt); }
     separate();
@@ -1135,6 +1166,7 @@ function moveTo(u, x, y, spd, dt, stopDist = 6) {
   return false;
 }
 function updCombat(u, dt) {
+  if (u.slip > 0) { u.slip -= dt; u.x += u.face * 28 * dt; return; } // slipped on a banana peel: spin, no moving or shooting
   const S = UT[u.type];
   u.cd -= dt; u.rt -= dt;
   const aiFoe = u.team === 'foe' && !G.vs; // enemy-brain unit (guards at home until it joins a wave)
@@ -2315,26 +2347,32 @@ function draw(dt) {
     }
   }
   for (const m of G.mines) drawMine(ctx, m, t);
+  for (const p of G.peels || []) if (p.k >= 1) drawPeel(ctx, p);
   // flag
   if (G.M.allowed.includes('make:robot')) drawFlag(ctx, SIDE(ME).flag.x, SIDE(ME).flag.y, t);
   // depth-sorted world
-  const ents = [...G.builds.filter(b => !b.dead || b.kind === 'hq' || b.kind === 'fort'), ...G.units];
+  const ents = [...G.builds.filter(b => !b.dead || b.kind === 'hq' || b.kind === 'fort'), ...G.units, ...(G.spies || []).filter(s => s.team === ME)]; // only the owner sees a spy
   ents.sort((a, b) => (a.y + (isAir(a) ? 90 : 0)) - (b.y + (isAir(b) ? 90 : 0))); // flyers draw over what they fly above
   for (const e of ents) {
     if (!inView(e.x, e.y, 140)) continue;
     if (e.ent === 'b') drawBuilding(ctx, e, t);
+    else if (e.ent === 'spy') drawSpy(ctx, e, e.anim || 0);
     else if (e.type === 'harv') {
       drawTruck(ctx, e.x, e.y, 0.9, e.face, e.carry, e.team, e.flash);
       if (e.st === 'dig') { ctx.font = FONT(16); ctx.textAlign = 'center'; ctx.fillText('⛏️', e.x + e.face * 18, e.y - 30 + Math.sin(t * 14) * 3); }
       if (e.hp < e.max) hpBar(ctx, e.x, e.y - 40, 30, e.hp / e.max, 4);
     } else if (isNaval(e)) drawShipUnit(ctx, e, t);
     else {
+      const spin = e.slip > 0; // slipped on a banana peel: spin around with dizzy stars
+      if (spin) { ctx.save(); ctx.translate(e.x, e.y - 16); ctx.rotate(t * 11 * (e.face || 1)); ctx.translate(-e.x, -(e.y - 16)); }
       drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face, false, e);
+      if (spin) { ctx.restore(); ctx.font = FONT(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💫', e.x + Math.sin(t * 7) * 8, e.y - 52); }
       if (e.type === 'eng' && e.fixing) { ctx.font = FONT(18); ctx.textAlign = 'center'; ctx.fillText('🔧', e.x, e.y - 58 + Math.sin(t * 12) * 3); }
       if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : 30), e.type === 'boss' ? 70 : 32, e.hp / e.max, 4); }
     }
   }
   drawBeams(ctx, t);
+  for (const p of G.peels || []) if (p.k < 1) drawPeel(ctx, p);
   for (const b of G.bullets) {
     if (b.bomb) { drawBomb(ctx, b); continue; }
     if (b.shell || b.torp) { drawNavyBullet(ctx, b); continue; }
@@ -2342,6 +2380,7 @@ function draw(dt) {
     ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(ctx, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.35); ctx.fill();
   }
   for (const p of G.fx) {
+    if (p.side && p.side !== ME) continue; // another player's secret (spy) effect
     ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col;
     if (p.conf) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); }
     else if (p.star) starShape(ctx, p.x, p.y, p.r * 1.3);
@@ -2349,6 +2388,7 @@ function draw(dt) {
   }
   ctx.globalAlpha = 1;
   for (const tx of G.texts) {
+    if (tx.side && tx.side !== ME) continue;
     ctx.globalAlpha = clamp(tx.life / tx.max * 1.5, 0, 1);
     ctx.font = FONT(tx.size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 5; ctx.strokeStyle = '#1e293b'; ctx.strokeText(tx.s, tx.x, tx.y);
@@ -2372,7 +2412,7 @@ function drawMinimap(t) {
   c.fillStyle = '#4ade80'; rr(c, x, y, w, h, 8); c.fill();
   if (MAP.sea) drawMiniSea(c, x, y, w, h, sy);
   c.fillStyle = 'rgba(234,179,8,.35)'; rr(c, x + MAP.valley[0] * sx, y + MAP.valley[1] * sy, MAP.valley[2] * sx, MAP.valley[3] * sy, 6); c.fill();
-  for (const m of G.mines) if (m.gold > 10) { c.fillStyle = '#facc15'; circ(c, x + m.x * sx, y + m.y * sy, 3); c.fill(); }
+  for (const m of G.mines) if (m.gold > 10 || m.mole > 0) { c.fillStyle = m.mole > 0 ? '#92400e' : '#facc15'; circ(c, x + m.x * sx, y + m.y * sy, 3); c.fill(); }
   for (const b of G.builds) {
     if (b.dead) continue;
     const big = b.kind === 'hq' || b.kind === 'fort';
@@ -2384,6 +2424,7 @@ function drawMinimap(t) {
     if (u.type === 'harv' || u.type === 'eng') c.fillStyle = u.team === 'me' ? '#fde047' : '#d6d3d1';
     circ(c, x + u.x * sx, y + u.y * sy, u.type === 'boss' ? 3.5 : 2); c.fill();
   }
+  for (const s of G.spies || []) if (s.team === ME) { c.fillStyle = '#a855f7'; circ(c, x + s.x * sx, y + s.y * sy, 3); c.fill(); }
   const mf = SIDE(ME).flag; c.fillStyle = SIDE(ME).attackMode ? '#f97316' : '#2563eb'; c.fillRect(x + mf.x * sx - 1, y + (mf.y - 12) * sy - 4, 2, 8);
   for (const p of G.pings) {
     const k = (G.anim - p.t) % 1;
@@ -2785,7 +2826,7 @@ const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '👨👧'
       const r = addBuilding(team, 'refinery', cols[2], MAP.rows[2] + 28, true);
       spawnUnit(team, 'harv', r.x + dir * 36, r.y);
       addBuilding(team, 'barracks', cols[2], MAP.rows[4] + 28, true);
-      if (boost === team) { SIDE(team).boost = 1.5; const cb = team === 'me' ? G.hq : G.fort; cb.hp = cb.max = Math.round(cb.max * 1.5); }
+      if (boost === team) { SIDE(team).boost = 1.5; const cb = team === 'me' ? G.hq : G.fort; cb.hp = cb.max = Math.round(cb.max * 1.5); spyInit(team); }
     }
   } };
 
@@ -3149,7 +3190,7 @@ async function netJoin(code) {
 }
 function netConnectedHost() {
   const o = netCard(`<h2>Connected! 🎉</h2><div class="netvs">${netVsHtml()}</div>
-    <p>Kid boost 💪 <span class="netsmall">(+50% gold and a stronger HQ for one player)</span></p>
+    <p>Kid boost 💪 <span class="netsmall">(+50% gold, a stronger HQ and a Secret Spy 🕵️ for one player)</span></p>
     <div class="netopts">${[[null, '⚖️ Fair fight'], ['me', '💪 ' + netEsc(NET.name)], ['foe', '💪 ' + netEsc(NET.peerName)]].map(([v, l]) =>
       `<button class="nopt" data-boost="${v || ''}">${l}</button>`).join('')}</div>`,
     [{ t: '▶ Start!', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: showMenu }]);
@@ -3164,7 +3205,7 @@ function netConnectedGuest() {
 }
 function netBoostInfo() {
   const el = $('#netBoostInfo'); if (!el) return;
-  el.textContent = NET.boost === 'foe' ? '💪 Kid boost for you!' : NET.boost === 'me' ? `💪 Kid boost for ${NET.peerName}` : '⚖️ Fair fight';
+  el.textContent = NET.boost === 'foe' ? '💪 Kid boost for you! 🕵️ You get a Secret Spy!' : NET.boost === 'me' ? `💪 Kid boost for ${NET.peerName}` : '⚖️ Fair fight';
 }
 
 // ======================= NET: MATCH =======================
@@ -3751,6 +3792,175 @@ function netGuestTick(dt) {
 // debug hooks for testing 2-player: TCN.NET, TCN.snapshot(), TCN.host(), TCN.join(code)
 window.TCN = { NET, VS_MISSION, snapshot: () => netSnapshot(true), host: () => netHost(), join: c => netJoin(String(c)), lobby: () => netLobby(),
   start: () => netStartMatch(), mirror: netMir };
+
+// ======================= GOLD MOLE & SECRET SPY =======================
+// GOLD MOLE: a mine that runs dry is not gone for good. A Gold Mole in a hard hat pops out of it and digs for
+// MOLE.time s (the mine shows the gold growing back; Diggers skip it meanwhile because gold < 10), then "TA-DA!" the
+// mine is full again. Works the same in every mission; in 2-player the mine's `mole` field syncs like any other.
+const MOLE = { time: 20 };
+let moleSndAt = 0;
+function moleSnd(k) { const n = performance.now(); if (n - moleSndAt < 2500) return; moleSndAt = n; snd(k); }
+function updMines(dt) {
+  for (const m of G.mines) {
+    if (m.mole > 0) {
+      const was = m.mole; m.mole -= dt;
+      if (was > MOLE.time / 2 && m.mole <= MOLE.time / 2) text(m.x, m.y - 46, 'Dig dig dig!', '#fde68a', 20);
+      if (m.mole <= 0) {
+        m.mole = 0; m.gold = m.max;
+        text(m.x, m.y - 50, 'TA-DA! 💰', '#fde047', 28); poof(m.x, m.y - 10, '#facc15', 14); moleSnd('tada');
+      }
+    } else if (m.gold < 10) {
+      m.mole = MOLE.time;
+      text(m.x, m.y - 46, 'Gold Mole! ⛏️', '#fde68a', 22); moleSnd('mole');
+    } else m.gold = Math.min(m.max, m.gold + MINE_REGROW * dt);
+  }
+}
+// SECRET SPY (2-player Kid boost only): the boosted player gets a sneaky spy hiding in a cardboard box. Only its owner
+// ever sees it: the other screen never draws it, and nothing can shoot it (it lives in G.spies, not G.units).
+//  * Yoink run: it tiptoes to the other player's Gold Bank, hides SPY.hide s, steals up to SPY.loot of their gold and
+//    always brings SPY.loot home (so a broke opponent never makes the spy come home empty-handed).
+//  * Banana trap: when enemy land units come near the owner's buildings, PEEL.n banana peels fly out at them
+//    (G.peels, seen on both screens). A unit that gets one slips for PEEL.slip s: spins, can't move or shoot.
+// Per-screen feedback: spyFx() tags new texts/particles with .side = the team whose screen shows them (draw skips the
+// others, the guest gets .side mirrored) and routes sounds/toasts/voice there with netWith(team).
+const SPY = { spd: 130, loot: 150, hide: 3, rest: 4, first: 15 };
+const PEEL = { r: 300, reach: 560, n: 5, cd: 25, slip: 3, life: 40, fly: 0.6, step: 24 }; // r = trigger distance, reach = who gets a peel
+NET_LERP.add('pz'); // a flying peel's height glides on the guest like x/y
+Object.assign(SFX, {
+  mole: () => { tone(220, 0.14, 'triangle', 0.1, 2.2); tone(330, 0.14, 'triangle', 0.08, 2, 0.12); },
+  tada: () => [784, 988, 1319].forEach((f, i) => tone(f, 0.16, 'triangle', 0.1, 1, i * 0.09)),
+  yoink: () => { tone(260, 0.16, 'square', 0.05, 3.2); tone(1100, 0.08, 'triangle', 0.07, 1, 0.16); },
+  slip: () => { tone(1300, 0.4, 'sine', 0.09, 0.25); tone(500, 0.12, 'triangle', 0.07, 1, 0.38); },
+});
+const cmdOf = team => team === 'me' ? G.hq : G.fort;
+const slippy = u => isCombat(u) && !isAir(u) && !isNaval(u);
+function spyFx(team, fn) {
+  const a = G.fx.length, b = G.texts.length;
+  netWith(team, fn);
+  for (let i = a; i < G.fx.length; i++) G.fx[i].side = team;
+  for (let i = b; i < G.texts.length; i++) G.texts[i].side = team;
+}
+function spyHome(team) { const h = cmdOf(team), dir = team === 'me' ? 1 : -1; return [h.x + dir * 72, h.y + 52]; }
+function spyInit(team) {
+  const [x, y] = spyHome(team);
+  G.spies.push({ ent: 'spy', team, x, y, face: team === 'me' ? 1 : -1, st: 'rest', t: SPY.first, carry: 0, anim: 0, trips: 0, peelT: 5, tx: x, ty: y });
+}
+function updSpy(s, dt) {
+  s.anim += dt;
+  updPeelTrap(s, dt);
+  const foe = otherTeam(s.team), dir = s.team === 'me' ? 1 : -1;
+  if (s.st === 'rest') {
+    s.t -= dt; if (s.t > 0) return;
+    const banks = teamBuildings(foe, 'refinery'), goal = banks.length ? nearest(s, banks) : cmdOf(foe);
+    s.tx = goal.x - dir * 46; s.ty = goal.y + 24; s.st = 'go';
+    if (!s.trips) spyFx(s.team, () => { toast('🕵️ Psst! Your Secret Spy sneaks out!'); say('Psst! Secret spy, go get the gold!', { force: true, pitch: 1.25 }); });
+    return;
+  }
+  if (s.st === 'go' || s.st === 'back') {
+    if (!moveTo(s, s.tx, s.ty, SPY.spd, dt, 6)) return;
+    if (s.st === 'go') { s.st = 'hide'; s.t = SPY.hide; return; }
+    const got = s.carry; // home with the loot
+    SIDE(s.team).money += got; s.carry = 0; s.trips++;
+    spyFx(s.team, () => { text(s.x, s.y - 56, `+${got}💰 Spy gold!`, '#fde047', 24); poof(s.x, s.y - 30, '#facc15', 8); snd('coin'); });
+    s.st = 'rest'; s.t = SPY.rest;
+    return;
+  }
+  if (s.st === 'hide') {
+    s.t -= dt; if (s.t > 0) return;
+    const fs = SIDE(foe), take = Math.min(Math.max(0, Math.floor(fs.money)), SPY.loot);
+    fs.money -= take; s.carry = SPY.loot;
+    spyFx(s.team, () => { text(s.x, s.y - 58, 'YOINK! 🤫', '#fde047', 28); sparks(s.x, s.y - 24, '#fde047', 8); snd('yoink'); say('Yoink!', { pitch: 1.5 }); });
+    if (take > 0) spyFx(foe, () => { text(s.x, s.y - 58, `-${take}💰 Huh?`, '#fecaca', 22); toast('🤔 Huh? Some gold went missing!'); });
+    [s.tx, s.ty] = spyHome(s.team); s.st = 'back';
+  }
+}
+// an enemy land unit within PEEL.r of the spy owner's buildings -> peels fly at the PEEL.n closest ones within PEEL.reach
+function updPeelTrap(s, dt) {
+  s.peelT -= dt; if (s.peelT > 0) return;
+  s.peelT = 0.5;
+  const foe = otherTeam(s.team), mine = G.builds.filter(b => b.team === s.team && !b.dead), near = [];
+  for (const u of G.units) {
+    if (u.dead || u.team !== foe || !slippy(u) || u.slip > 0) continue;
+    let bd = 1e9, bb = null;
+    for (const b of mine) { const d = Math.hypot(b.cx - u.x, b.cy - u.y) - b.r; if (d < bd) { bd = d; bb = b; } }
+    if (bb && bd < PEEL.reach) near.push({ u, b: bb, d: bd });
+  }
+  near.sort((a, b) => a.d - b.d);
+  if (!near.length || near[0].d > PEEL.r) return;
+  for (const { u, b } of near.slice(0, PEEL.n)) G.peels.push({ ent: 'peel', team: s.team, x: b.cx, y: b.cy, x0: b.cx, y0: b.cy, tx: u.x, ty: u.y, k: 0, pz: 0, rot: 0, life: PEEL.life, _tgt: u });
+  s.peelT = PEEL.cd;
+  const b0 = near[0].b;
+  spyFx(s.team, () => { text(b0.cx, b0.cy - 70, '🍌 Banana trap!', '#fde047', 26); say('Banana trap!', { force: true, pitch: 1.3 }); });
+}
+function updPeels(dt) {
+  for (const p of G.peels) {
+    if (p.k < 1) { // flying: a homing banana (follows its target), lands under it
+      const t = p._tgt; if (t && !t.dead) { p.tx = t.x; p.ty = t.y; }
+      p.k = Math.min(1, p.k + dt / PEEL.fly);
+      p.x = p.x0 + (p.tx - p.x0) * p.k; p.y = p.y0 + (p.ty - p.y0) * p.k;
+      p.pz = Math.sin(Math.PI * p.k) * 80; p.rot += dt * 14;
+      if (p.k < 1) continue;
+      p.pz = 0; p.rot = 0; p._tgt = null;
+    }
+    p.life -= dt;
+    for (const u of G.units) {
+      if (u.dead || u.team === p.team || !slippy(u) || u.slip > 0) continue;
+      if (Math.hypot(u.x - p.x, u.y - p.y) < PEEL.step) { slipUnit(u); p.life = 0; break; }
+    }
+  }
+  G.peels = G.peels.filter(p => p.life > 0);
+}
+function slipUnit(u) {
+  u.slip = PEEL.slip; u.tgt = null;
+  text(u.x, u.y - 50, pick(['WHOOPS!', 'Slippy!', 'Wheee!', 'Uh-oh!']), '#fde047', 22);
+  snd('slip');
+}
+// cardboard box with peeking eyes and tiptoeing feet (the box is the disguise); 💰 on top while carrying loot
+function drawSpy(c, s, t) {
+  const walk = s.st === 'go' || s.st === 'back', face = s.face || 1;
+  const bob = walk ? Math.abs(Math.sin(t * 11)) * 3 : 0, shake = s.st === 'hide' ? Math.sin(t * 38) * 1.5 : 0;
+  c.save(); c.translate(s.x + shake, s.y);
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 2, 22, 6); c.fill();
+  if (walk) for (const i of [-1, 1]) {
+    const ph = Math.sin(t * 11 + (i > 0 ? Math.PI : 0));
+    c.fillStyle = '#1e293b'; ell(c, i * 9 + ph * 3 * face, 1 - Math.max(0, ph) * 4, 5.5, 3); c.fill();
+  }
+  c.translate(0, -bob);
+  c.fillStyle = '#c8894b'; rr(c, -21, -36, 42, 34, 4); c.fill();
+  c.fillStyle = '#a86d35'; c.fillRect(-21, -36, 42, 6);
+  c.fillStyle = '#e8c48f'; c.fillRect(-4, -36, 8, 34); // tape
+  c.strokeStyle = '#8b5a2b'; c.lineWidth = 2; rr(c, -21, -36, 42, 34, 4); c.stroke();
+  c.fillStyle = '#1e293b'; rr(c, -15, -27, 30, 10, 5); c.fill(); // peep hole
+  if (Math.sin(t * 1.7 + s.x * 0.01) < 0.95) for (const ex of [-6, 6]) { // blinks now and then
+    c.fillStyle = '#fff'; circ(c, ex, -22, 3.4); c.fill();
+    c.fillStyle = '#111'; circ(c, ex + face * 1.4, -22, 1.7); c.fill();
+  }
+  c.fillStyle = s.team === 'me' ? '#3b82f6' : '#ef4444'; circ(c, 13, -9, 4); c.fill(); // team sticker
+  c.font = FONT(s.carry > 0 ? 24 : 18); c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (s.carry > 0) c.fillText('💰', 0, -48 + Math.sin(t * 6) * 2);
+  else if (s.st === 'hide') c.fillText('🤫', 0, -48 + Math.sin(t * 4) * 2);
+  c.restore();
+}
+function drawPeel(c, p) {
+  c.save();
+  c.globalAlpha = p.k < 1 ? 1 : clamp(p.life / 2, 0, 1); // fades out at the end of its life
+  if (p.k >= 1) { c.fillStyle = 'rgba(0,0,0,.15)'; ell(c, p.x, p.y + 2, 14, 4); c.fill(); }
+  c.translate(p.x, p.y - (p.pz || 0) - 4);
+  if (p.k < 1) c.rotate(p.rot || 0);
+  c.fillStyle = '#facc15'; c.strokeStyle = '#a16207'; c.lineWidth = 1.5;
+  c.save(); c.scale(1, 0.62); // three floppy petals lying flat on the grass, brown tips
+  for (const a of [-2.75, -0.4, 1.6]) {
+    c.save(); c.rotate(a);
+    c.beginPath(); c.moveTo(0, -4); c.quadraticCurveTo(11, -9, 21, 3); c.quadraticCurveTo(10, 5, 0, 5); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fef08a'; c.beginPath(); c.moveTo(2, -1); c.quadraticCurveTo(10, -4, 17, 2); c.quadraticCurveTo(9, 2, 2, 2); c.fill();
+    c.fillStyle = '#78350f'; circ(c, 20.5, 3, 2.2); c.fill();
+    c.restore();
+  }
+  c.restore();
+  ell(c, 0, -4, 6, 8); c.fill(); c.stroke(); // the upright bottom bit + stem
+  c.fillStyle = '#78350f'; rr(c, -2, -16, 4, 6, 1.5); c.fill();
+  c.restore();
+}
 
 // ======================= LOOP =======================
 let last = 0, hudT = 0;
