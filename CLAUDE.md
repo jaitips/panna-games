@@ -34,7 +34,7 @@ play-zone/
 │                                        Gold Mole refills an empty mine after 20s; VS Kid boost (+50% gold, stronger HQ) adds a Secret Spy only its owner sees:
 │                                        digs up treasure at a secret X (never steals) and throws banana peels that make attackers slip
 │                                        Big map has a Power Park: 20 extra build spots for Power Plants only (rows above/below the base, beside the HQ)
-│                                        Combine button: 5 Robots merge into 1 Mega Robot (count by 5s, takes 1 room) in big battles + VS; Grumpy Bots never combine
+│                                        Combine button: 5 Robots merge into 1 Mega Robot (count by 5s, takes 1 room; = 5 Robots in a fight, still weak to Tanks) in big battles + VS; Grumpy Bots never combine
 ├── shared/                 ← shared assets (icons, thumbnails)
 ├── _headers                ← Cloudflare Pages headers for camera permissions
 ├── CLAUDE.md               ← this file

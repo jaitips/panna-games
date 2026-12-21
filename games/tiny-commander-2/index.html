@@ -1211,13 +1211,16 @@ function updCombat(u, dt) {
   const marching = !S.bombs && (((u.team === 'me' || G.vs) && SIDE(u.team).attackMode) || (aiFoe && u.wave)); // drones always fly full speed
   moveTo(u, ox, oy, marching ? Math.min(S.spd, UT.tank.spd) : S.spd, dt);
 }
+// a Mega Robot is 5 Robots in one, so it has a Robot's strengths and weaknesses (beats Jets and Drones, Tanks beat it)
+const asRobot = type => type === 'mega' ? 'robot' : type;
 function attack(u, t) {
   let mult = 1;
-  if (t.ent === 'b') mult = VS_BUILD[u.type] || 1;
-  else if (BEATS[u.type] === t.type) mult = 2.5;
-  else if (NAVY_BEATS[u.type] === t.type) mult = 2.5;
-  else if (BEATS[t.type] === u.type) mult = 0.5;
-  else if (VS_UNIT[u.type] && VS_UNIT[u.type][t.type]) mult = VS_UNIT[u.type][t.type];
+  const ut = asRobot(u.type), tt = asRobot(t.type);
+  if (t.ent === 'b') mult = VS_BUILD[ut] || 1;
+  else if (BEATS[ut] === tt) mult = 2.5;
+  else if (NAVY_BEATS[ut] === tt) mult = 2.5;
+  else if (BEATS[tt] === ut) mult = 0.5;
+  else if (VS_UNIT[ut] && VS_UNIT[ut][tt]) mult = VS_UNIT[ut][tt];
   const yOff = isAir(u) ? airY(u) : u.type === 'boss' ? 50 : u.type === 'mega' ? 34 : 20;
   fire(u.x + u.face * 20, u.y - yOff, t, UT[u.type].dmg * mult, u.team === 'me' ? '#2563eb' : '#dc2626', u.type === 'boss' ? 8 : u.type === 'mega' ? 7 : 5, mult, u.team);
 }
@@ -1396,7 +1399,7 @@ function aiThink() {
       let type = pick(types);
       if (Math.random() < A.smart) {
         const cnt = { robot: 0, tank: 0, plane: 0 };
-        for (const u of G.units) if (u.team === 'me' && cnt[u.type] !== undefined) cnt[u.type]++;
+        for (const u of G.units) if (u.team === 'me') { const k = asRobot(u.type); if (cnt[k] !== undefined) cnt[k] += u.type === 'mega' ? MEGA.need : 1; } // a Mega Robot counts as 5
         const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
         if (cnt[top] > 0 && types.includes(BEATEN_BY[top])) type = BEATEN_BY[top];
       }
@@ -1550,7 +1553,7 @@ function aiDroneChoice(type) {
   const A = G.AI;
   if (!A.drones || !hasBuilt('foe', UT.drone.from)) return type;
   let robots = 0, drones = 0;
-  for (const u of G.units) if (u.team === 'me') { if (u.type === 'robot') robots++; else if (u.type === 'drone') drones++; }
+  for (const u of G.units) if (u.team === 'me') { if (u.type === 'robot') robots++; else if (u.type === 'mega') robots += MEGA.need; else if (u.type === 'drone') drones++; }
   const smart = Math.random() < A.smart;
   if (smart && drones >= 4 && hasBuilt('foe', UT.robot.from)) return 'robot'; // answer a drone swarm with robots
   let p = A.drones;
@@ -4031,11 +4034,14 @@ function drawPeel(c, p) {
 // ======================= MEGA ROBOT =======================
 // 5 Robots COMBINE into 1 Mega Robot (counting by 5s). One tap on "Combine" (next to Robot): the 5 Robots nearest the
 // army flag fly together for MEGA.gather s (glowing, can't be hurt, don't shoot), then a Mega Robot pops out where they
-// met. It takes 1 room, so combining frees 4. It keeps the Robot's strengths (great vs Jets and Drones), has no Tank
-// weakness and hits buildings at full power. Players only (both sides in 2-player); the Grumpy Bots never combine.
-UT.mega = { hp: 75, spd: 46, dmg: 10, cd: 0.8, rng: 100, name: 'Mega Robot' };
+// met. It is a fair trade, not an upgrade: 5 Robots' HP (5 x 10), a big gun that hits like 5 Robots (5 x 2), and the
+// same strengths and weaknesses as a Robot (asRobot: great vs Jets and Drones, Tanks beat it, weak vs buildings).
+// The gun reloads slower (cd 1.4) because one body keeps ALL its firepower until it falls, while 5 Robots lose guns
+// one by one. Tested: at cd 0.8 two Megas beat 10 Robots with 44 of 100 HP left (far too strong); at 1.4 about 9 left.
+// Perks: it takes 1 room (combining frees 4) and shoots a bit further.
+// Players only (both sides in 2-player); the Grumpy Bots never combine, but they count it as 5 Robots.
+UT.mega = { hp: 50, spd: 46, dmg: 10, cd: 1.4, rng: 80, name: 'Mega Robot' };
 const MEGA = { need: 5, gather: 0.8 };
-BEATS.mega = 'plane'; VS_BUILD.mega = 1; VS_UNIT.mega = { drone: 2.5 };
 ALL.push('combine'); KEYS.m = 'combine';
 Object.assign(SFX, {
   combine: () => tone(260, 0.7, 'sine', 0.08, 3.5),
