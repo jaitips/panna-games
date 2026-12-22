@@ -121,6 +121,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
     <div class="pill" id="enemy" title="Grumpy army">👾 0</div>
     <div class="pill" id="room" title="Army rooms" style="display:none"></div>
     <div class="pill" id="money">💰 0</div>
+    <button class="hbtn" id="swapBtn" title="Watch from the other side" style="display:none">⇄</button>
     <button class="hbtn" id="spdBtn" title="Speed">⏩</button>
     <button class="hbtn" id="voiceBtn" title="Voice">🗣️</button>
     <button class="hbtn" id="muteBtn" title="Sound">🔊</button>
@@ -328,7 +329,7 @@ const MISSIONS = [
   { id: 'robots', tease: 'Next: move your army with the flag ⭐', kind: 'train', name: 'Robot Team', em: '🤖', sub: 'Make robots', color: '#3b82f6', shadow: '#1d4ed8',
     allowed: ['build:refinery', 'build:barracks', 'make:harv', 'make:robot'], start: 150, trickle: 1, foeHp: 0.7,
     setup: () => { myDigger(myB('refinery', 1, 1)); },
-    intro: () => `<p>Grumpy Bots are coming to <b>PANNA HQ</b>!</p>
+    intro: () => `<p>Grumpy Bots are coming to <b>${netEsc(hqName())}</b>!</p>
       <div class="row">${img('barracks')}<span class="arr">➜</span>${img('robot')}${img('robot')}${img('robot')}<span class="arr">vs</span>${img('robotF')}</div>
       <p>Build <b>Barracks</b>, then make <b>Robots</b>. They protect your base.</p>`,
     steps: [
@@ -403,7 +404,7 @@ const MISSIONS = [
       <p>Make an <b>Engineer</b>. Engineers walk to broken buildings and fix them. Two Engineers fix twice as fast!</p>`,
     steps: [
       { text: 'Make an Engineer', btn: 'make:eng', check: g => g.made.eng >= 1 },
-      { text: 'Fix PANNA HQ', check: g => g.hq.hp >= g.hq.max - 0.5, prog: g => `🔧 ${Math.floor(g.hq.hp / g.hq.max * 100)}%` },
+      { get text() { return 'Fix ' + hqName(); }, check: g => g.hq.hp >= g.hq.max - 0.5, prog: g => `🔧 ${Math.floor(g.hq.hp / g.hq.max * 100)}%` },
       { text: 'Stop the Grumpy attack!', waves: [['robot', 'robot', 'tank', 'robot', 'plane']] },
     ] },
   { id: 'lasers', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Drones & Lasers', em: '🚁', sub: 'Zap the swarm', color: '#8b5cf6', shadow: '#6d28d9',
@@ -459,7 +460,7 @@ MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'lasers') + 1, 0,
       { text: 'Grumpy ships! Make Subs or Sea Cannons', waves: [['ship'], ['ship', 'ship']] },
     ] });
 MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', sub: 'Ships ahoy!', color: '#0ea5e9', shadow: '#0369a1',
-  allowed: ALL, start: 550, trickle: 2, finalMsg: 'You won the Sea Battle! Admiral Panna! ⚓👑',
+  allowed: ALL, start: 550, trickle: 2, get finalMsg() { return `You won the Sea Battle! Admiral ${netEsc(myName())}! ⚓👑`; },
   intro: () => `<p>The Grumpy <b>Navy</b> is here! Their Battleships shoot your beach from the sea. 🌊</p>${navyRpsHtml(true)}
     <p>Build a <b>Shipyard</b> for Subs, or <b>Sea Cannons</b> on the beach. Robots and Tanks can't swim! Then knock down the Grumpy Fort.</p>`,
   setup: () => {
@@ -472,7 +473,7 @@ MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', 
 {
   const byId = id => MISSIONS.find(M => M.id === id);
   byId('lasers').tease = 'Next: ships and the sea! ⚓';
-  byId('boss').finalMsg = 'You beat the Boss Battle! Supreme Commander Panna! 👑';
+  Object.defineProperty(byId('boss'), 'finalMsg', { get: () => `You beat the Boss Battle! Supreme Commander ${netEsc(myName())}! 👑` });
   // the enemy brain builds a Shipyard after a while and sends Battleships at your beach ('goldbase' stays navy-free)
   byId('goldrush').ai.navy = { dock: 150, ships: 2, subs: 2, cannons: 1, gap: 50, raid: 2, escort: 0, firstRaid: 270, raidGap: 110 };
   byId('boss').ai.navy = { dock: 110, ships: 3, subs: 3, cannons: 2, gap: 40, raid: 2, escort: 0, firstRaid: 220, raidGap: 90 };
@@ -485,7 +486,7 @@ MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'navy') + 1, 0,
     setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myB('barracks', 1, 3); myArmy('robot', 6); },
     intro: () => `<p>Every helper needs a <b>room</b>! 🛏️</p>
       <div class="row"><span style="font-size:52px">🏰</span><b style="font-size:26px">= 10 rooms</b><span class="arr">+</span>${img('power')}<b style="font-size:26px">= 5 more rooms</b></div>
-      <p>PANNA HQ has room for <b>10</b> helpers. Each <b>Power Plant</b> 🔋 gives <b>5</b> more!</p>
+      <p>${netEsc(hqName())} has room for <b>10</b> helpers. Each <b>Power Plant</b> 🔋 gives <b>5</b> more!</p>
       <div class="row" style="font-size:30px;font-weight:700;color:#0f766e">🏰 + 🔋 + 🔋 = 10 + 5 + 5 = 20</div>`,
     steps: [
       { text: 'Make Robots: fill 10 rooms', btn: 'make:robot', check: g => roomUsed('me') >= roomOf('me'), prog: g => `👥 ${roomUsed('me')}/${roomOf('me')}` },
@@ -519,6 +520,22 @@ if (Array.isArray(SAVE.stars)) {
 }
 SAVE.v = 4;
 if (SAVE.voice === undefined) SAVE.voice = true;
+// ----- players on this device, most recent first. players[0] is "you": your name goes on your HQ and into 2-player
+// games. The first start asks for a name (an empty name = DEF_NAME). Older saves only had the 2-player name.
+const AVATARS = ['👦', '👧', '🧒', '👩', '👨', '🧑', '👵', '👴', '🤖', '🦖', '🐱', '🐶'];
+const DEF_NAME = 'Hero', PLAYERS_MAX = 6;
+// letters (any language, with their marks), digits and spaces; at most 8 characters
+function cleanName(n, def = DEF_NAME) {
+  n = String(n || '').replace(/[^\p{L}\p{M}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  return [...n].slice(0, 8).join('').trim() || def;
+}
+const cleanEm = e => AVATARS.includes(e) ? e : '🙂';
+if (!Array.isArray(SAVE.players)) SAVE.players = SAVE.netName && SAVE.netName !== 'Friend' ? [{ name: SAVE.netName, em: '🙂' }] : [];
+delete SAVE.netName;
+SAVE.players = SAVE.players.filter(p => p && typeof p.name === 'string').map(p => ({ name: cleanName(p.name), em: cleanEm(p.em) })).slice(0, PLAYERS_MAX);
+const player = () => SAVE.players[0] || { name: DEF_NAME, em: '🙂' };
+const myName = () => player().name;
+const hqName = () => myName().toUpperCase() + ' HQ';
 const starsOf = M => SAVE.stars[M.id] || 0;
 function save() { try { localStorage.setItem('tinyCommander2b', JSON.stringify(SAVE)); } catch (e) {} }
 
@@ -529,6 +546,13 @@ const rint = n => Math.floor(Math.random() * n);
 const pick = a => a[rint(a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FONT = n => `700 ${n}px Fredoka, sans-serif`;
+// one line of text that shrinks to fit maxW (long player names on the HQ sign)
+function fitText(c, s, x, y, size, maxW) {
+  c.font = FONT(size);
+  const w = c.measureText(s).width;
+  if (w > maxW) c.font = FONT(Math.max(10, Math.floor(size * maxW / w)));
+  c.fillText(s, x, y);
+}
 function rr(c, x, y, w, h, r) {
   c.beginPath();
   if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
@@ -788,7 +812,7 @@ function drawCommand(c, b, t) {
     for (let i = 6; i >= 0; i--) c.lineTo(x + 2 + i * 8, y - 186 + Math.sin(t * 5 + i * 0.8) * 3);
     c.closePath(); c.fill();
     c.fillStyle = '#1d4ed8'; c.font = FONT(18); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(netBaseName(b, 'P').charAt(0), x + 26, y - 197 + Math.sin(t * 5 + 2.4) * 3);
+    c.fillText([...netBaseName(b, hqName())][0], x + 26, y - 197 + Math.sin(t * 5 + 2.4) * 3);
     c.fillStyle = fl ? '#fff' : '#2563eb'; c.beginPath(); c.arc(x, y - 100, 58, Math.PI, 0); c.fill();
     c.save(); c.translate(x + 40, y - 128); c.rotate(b.ang || 0);
     c.fillStyle = '#1e293b'; rr(c, 0, -6, 32, 12, 5); c.fill(); c.restore();
@@ -803,7 +827,7 @@ function drawCommand(c, b, t) {
       c.beginPath(); c.arc(x, y - 16, 13, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
     } else { c.beginPath(); c.arc(x, y - 34, 15, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
     c.fillStyle = '#fff'; rr(c, x - 58, y + 6, 116, 30, 15); c.fill();
-    c.fillStyle = '#1d4ed8'; c.font = FONT(19); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(netBaseName(b, 'PANNA HQ'), x, y + 22);
+    c.fillStyle = '#1d4ed8'; c.textAlign = 'center'; c.textBaseline = 'middle'; fitText(c, netBaseName(b, hqName()), x, y + 22, 19, 108);
     c.fillStyle = '#1e3a8a'; rr(c, x - 20, y + 54, 40, 62, 14); c.fill();
   } else {
     c.strokeStyle = '#475569'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y - 120); c.lineTo(x, y - 175); c.stroke();
@@ -826,7 +850,7 @@ function drawCommand(c, b, t) {
     if (r < 0.6) { c.lineWidth = 3; c.beginPath(); c.moveTo(x + 40, y - 100); c.lineTo(x + 30, y - 80); c.lineTo(x + 44, y - 60); c.stroke(); }
     if (r < 0.3) { c.beginPath(); c.moveTo(x - 50, y + 40); c.lineTo(x - 30, y + 60); c.lineTo(x - 44, y + 90); c.stroke(); }
     c.fillStyle = '#fee2e2'; rr(c, x - 58, y + 12, 116, 28, 14); c.fill();
-    c.fillStyle = '#b91c1c'; c.font = FONT(16); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(netBaseName(b, 'GRUMPY FORT'), x, y + 27);
+    c.fillStyle = '#b91c1c'; c.textAlign = 'center'; c.textBaseline = 'middle'; fitText(c, netBaseName(b, 'GRUMPY FORT'), x, y + 27, 16, 108);
     c.fillStyle = '#450a0a'; rr(c, x - 20, y + 56, 40, 58, 14); c.fill();
   }
   c.restore();
@@ -1830,7 +1854,7 @@ function drawBomb(c, b) {
   c.fillStyle = 'rgba(255,255,255,.65)'; circ(c, -1.6, -2.4, 1.2); c.fill();
   c.restore();
 }
-// Enemy brain: every so often its idle drones (3+) fly off on their own to raid PANNA HQ
+// Enemy brain: every so often its idle drones (3+) fly off on their own to raid the player's HQ
 function aiDroneRaid() {
   const A = G.AI, ai = G.ai;
   if (!A.drones || G.vs) return;
@@ -1903,7 +1927,7 @@ function shipOrderPoint(u) {
   const x = f.x - dir * col * 80, y = onWater ? f.y + (row - 1) * 46 : S.top + 8 + row * 46;
   return [clamp(x, MAP.field.x0 + 40, MAP.field.x1 - 40), clamp(y, S.top, S.bot)];
 }
-// enemy raid: sail toward the nearest thing it can reach from the water (re-picked every 2 s), else PANNA HQ's beach
+// enemy raid: sail toward the nearest thing it can reach from the water (re-picked every 2 s), else the player's HQ beach
 function raidPoint(u) {
   if (!u.hunt || u.hunt.dead || G.t > (u.huntT || 0)) {
     const S = MAP.sea, rng = UT[u.type].rng;
@@ -2715,7 +2739,7 @@ document.addEventListener('keydown', e => {
 $('#homeBtn').onclick = () => {
   snd('tap');
   if (!G || G.mode === 'over') { showMenu(); return; }
-  showCard('<h2>Leave the battle?</h2><p>Your base will be lost.</p>', [
+  showCard('<h2>Leave the battle?</h2><p>Your base will be lost.</p>' + ASK, [
     { t: 'Keep playing ▶', cls: 'green', fn: hideOverlay }, { t: 'Leave 🏠', cls: 'red', fn: showMenu }]);
 };
 $('#spdBtn').onclick = () => { if (!G) return; G.speed = G.speed === 1 ? 2 : 1; $('#spdBtn').classList.toggle('on', G.speed === 2); snd('tap'); };
@@ -2731,6 +2755,8 @@ function showCard(html, btns) {
   o.querySelectorAll('.cbtn').forEach(el => el.onclick = () => { snd('tap'); btns[+el.dataset.i].fn(); });
 }
 function hideOverlay() { $('#overlay').classList.remove('show'); $('#overlay').innerHTML = ''; if (G) G.paused = false; }
+// marks a "Leave?" question card (the phone/browser Back button does nothing while one is open)
+const ASK = '<i class="askmark" hidden></i>';
 const img = k => `<img class="ic" src="${ICON[k]}" alt="">`;
 // "who makes what" and "who beats who" pictures used by mission intros
 function chainHtml() {
@@ -2762,7 +2788,7 @@ function winCard(st) {
 }
 function loseCard() {
   const n = G.n;
-  showCard(`<h2>Oh no! 😮</h2><p>The Grumpy Bots got PANNA HQ.<br>Tip: more Diggers = more gold = bigger army!</p>`, [
+  showCard(`<h2>Oh no! 😮</h2><p>The Grumpy Bots got ${netEsc(hqName())}.<br>Tip: more Diggers = more gold = bigger army!</p>`, [
     { t: 'Try again 🔁', cls: 'green', fn: () => newGame(n, true) }, { t: '🏠', cls: 'gray', fn: showMenu }]);
 }
 // (a mission you already won stays open even if a new training mission was inserted before it)
@@ -2781,16 +2807,55 @@ function showMenu() {
   const tiles = `<div class="sect">🎓 Training — one new thing each time</div><div class="levels train" style="grid-template-columns:repeat(${Math.max(7, trains.length)},1fr)">${trains.map(tile).join('')}</div>
     <div class="sect">⚔️ Big Battles</div><div class="levels" style="grid-template-columns:repeat(${Math.max(3, battles.length)},1fr)">${battles.map(tile).join('')}</div>`;
   const o = $('#overlay');
-  o.innerHTML = `<div class="card menu"><h1>Tiny Commander 2</h1><p class="sub">Build your base · Dig for gold 💰 · Protect PANNA HQ!</p>
+  const p = player();
+  o.innerHTML = `<div class="card menu"><button class="pchip" id="whoBtn" title="Who is playing?">${p.em} ${netEsc(p.name)} ✏️</button>
+    <h1>Tiny Commander 2</h1><p class="sub">Build your base · Dig for gold 💰 · Protect ${netEsc(hqName())}!</p>
     ${tiles}
     ${SAVE.all ? '' : '<button class="link" id="unlockAll">Grown-ups: unlock all missions</button>'}</div>`;
   o.classList.add('show');
+  $('#whoBtn').onclick = () => { snd('tap'); showWho(showMenu); };
   o.querySelectorAll('.tile').forEach(el => el.onclick = () => {
     const n = +el.dataset.n;
     if (!unlocked(n)) { snd('nope'); return; }
     snd('tap'); newGame(n);
   });
   const ua = $('#unlockAll'); if (ua) ua.onclick = () => { SAVE.all = true; save(); snd('tap'); showMenu(); };
+}
+// ----- who is playing: pick one of this device's players, or add a new one. back() = where to go afterwards -----
+function showWho(back) {
+  if (!SAVE.players.length) { editPlayer(back, -1); return; }
+  const o = $('#overlay');
+  showCard(`<h2>Who is playing? 🙂</h2><div class="pgrid">${SAVE.players.map((p, i) =>
+    `<button class="nbtn pbtn ${i ? '' : 'sel'}" data-p="${i}"><span class="em">${p.em}</span>${netEsc(p.name)}</button>`).join('')}
+    <button class="nbtn pbtn pnew" data-p="new"><span class="em">➕</span>New</button></div>`,
+    [{ t: `✏️ Change ${netEsc(player().name)}`, fn: () => editPlayer(back, 0) }, { t: '⬅ Back', cls: 'gray', fn: back }]);
+  o.querySelectorAll('[data-p]').forEach(el => el.onclick = () => {
+    snd('tap');
+    if (el.dataset.p === 'new') { editPlayer(back, -1); return; }
+    const [p] = SAVE.players.splice(+el.dataset.p, 1); SAVE.players.unshift(p); save(); back();
+  });
+}
+// type a name and pick a face. idx = the player to change (-1 = a new one); first = the very first start (no Back)
+function editPlayer(back, idx, first) {
+  const old = idx >= 0 ? SAVE.players[idx] : null;
+  let em = old ? old.em : AVATARS[0];
+  const done = () => {
+    const p = { name: cleanName($('#pName').value), em };
+    if (old) SAVE.players.splice(idx, 1);
+    SAVE.players = [p, ...SAVE.players.filter(q => q.name !== p.name)].slice(0, PLAYERS_MAX);
+    save(); back();
+  };
+  const o = $('#overlay');
+  showCard(`<h2>${first ? 'Hi! What is your name? 🙂' : old ? 'Change name' : 'New player'}</h2>
+    <input class="pname" id="pName" maxlength="12" placeholder="${DEF_NAME}" value="${old ? netEsc(old.name) : ''}" autocomplete="off" spellcheck="false">
+    <p class="netsmall">Pick a face:</p><div class="avatars">${AVATARS.map(e => `<button class="av" data-em="${e}">${e}</button>`).join('')}</div>`,
+    [{ t: 'OK ▶', cls: 'green', fn: done }, ...(first ? [] : [{ t: '⬅ Back', cls: 'gray', fn: back }])]);
+  const mark = () => o.querySelectorAll('.av').forEach(el => el.classList.toggle('sel', el.dataset.em === em));
+  o.querySelectorAll('.av').forEach(el => el.onclick = () => { snd('tap'); em = el.dataset.em; mark(); });
+  mark();
+  const inp = $('#pName');
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); snd('tap'); done(); } };
+  try { inp.focus(); } catch (e) { /* ignore */ }
 }
 
 // ======================= 2-PLAYER NET =======================
@@ -2811,12 +2876,18 @@ function showMenu() {
 //    spawning switched off) and sends the result to the guest only. G.sinks travels as an effect array, not entities.
 //  * Transport: PeerJS (WebRTC data channel, free PeerJS cloud signalling, loaded lazily on "Play Together") or a
 //    BroadcastChannel when the URL has ?net=local (two tabs of one browser). Both use netWrap(): send/onMessage/onClose.
-const NET_V = 2;
+//  * WATCHERS (👀 Watch a game): up to NET_WATCH_MAX more devices join the same room only to watch. A watcher is a guest
+//    (NET.role 'guest', NET.watch true) that never sends commands or pauses. The host keeps a separate delta state per
+//    screen (NET.S for the guest, w.S per watcher) but serialises the world once per tick (netFrame). Watchers get the
+//    guest's view (same effects); with NET.flip false they see it un-mirrored, i.e. from the host's side (⇄ button).
+//    They hear world sounds only (NET.evw), never either player's personal feedback.
+//  * Every new device says 'hello' first ({watch} picks the role); netGreet() on the host lets it in or answers 'full'.
+const NET_V = 3;
 const NET_PREFIX = 'tc2-pz-';
 const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const NET_LOCAL = /[?&]net=local\b/.test(location.search);
 const NET_HZ = 12, NET_TIMEOUT = 8000, NET_CHUNK = 8000;
-const NET_NAMES = [['👧', 'Panna'], ['👨', 'Daddy'], ['👩', 'Mommy'], ['🙂', 'Friend']];
+const NET_WATCH_MAX = 1; // a room = 2 players + this many watchers
 // mirror rules (host world -> guest view). POS: x' = WW - x. NEG: v' = -v. ANG: a' = PI - a.
 const MIR_POS = new Set(['x', 'cx', 'tx', 'sx', 'ox', 'hx', 'px', 'bx', 'ex', 'x0', 'x1', 'x2']); // + any camelCase key ending in X (homeX, beamX...)
 const MIR_NEG = new Set(['vx', 'dx', 'face', 'dir']);
@@ -2844,19 +2915,21 @@ const NET_LOCAL_SFX = new Set(['zapOn', 'zapHum', 'zapCool', 'zapReady']);
 // per-screen flags on G: the host keeps the guest's copy and swaps it in while replaying effects for the guest
 const NET_VIEW_KEYS = ['dlWarned'];
 const NET_CMD_KEYS = ['money', 'flag', 'attackMode', 'tool', 'made', 'collected', 'flagMoved', 'flagPop', 'boost'];
+const netNewS = () => ({ sent: new Map(), lists: {}, cmd: { me: {}, foe: {} } }); // what one screen has been sent
 const NET = {
-  role: null, tr: null, listener: null, sess: 0, code: '', name: SAVE.netName || 'Panna', peerName: '', boost: null,
-  gid: 0, to: 'me', noRelay: false, evq: [], chunkId: 0, lastRecv: 0, timers: [], pad: '', bytes: 0, myCard: false, sentPause: false,
-  ents: new Map(), lists: {}, cmd: { me: {}, foe: {} }, sent: new Map(), sentLists: {}, sentCmd: { me: {}, foe: {} },
+  role: null, tr: null, listener: null, sess: 0, code: '', name: player().name, em: player().em, peerName: '', peerEm: '', boost: null,
+  gid: 0, to: 'me', noRelay: false, evq: [], evw: [], chunkId: 0, timers: [], pad: '', padWatch: false, bytes: 0, myCard: false, sentPause: false,
+  ents: new Map(), lists: {}, cmd: { me: {}, foe: {} }, S: netNewS(),
   snapAt: 0, gap: 1000 / NET_HZ, pend: 0, gp: false, gpCard: false, hostPausedAt: 0,
   cap: false, gq: {}, gview: {}, gNavyT: {}, navyMult: undefined, laser: null, laserKill: null,
+  watch: false, flip: false, viewN: 0, watchers: [], wnames: [], room: {}, cardFn: null, lastWin: false, lastWinP: null,
 };
 // The 2-player battle. Not in MISSIONS (so menus, unlocks and "Next" are untouched); started by netNewGame().
-const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '👨👧', map: 'big', allowed: ALL, room: true, start: 300, trickle: 2, foeHp: 1, fortHp: 400,
+const VS_MISSION = { id: 'vs', kind: 'vs', name: 'Play Together', em: '🎮', map: 'big', allowed: ALL, room: true, start: 300, trickle: 2, foeHp: 1, fortHp: 400,
   steps: [{ text: 'Knock down the other base!', check: () => false }],
   setup: () => {
     G.vs = true; G.ai.money = VS_MISSION.start; G.ai.lastAlert = -99; G.ai.slot = 0;
-    const boost = NET.role === 'guest' ? netSwapTeam(NET.boost) : NET.boost;
+    const boost = NET.flip ? netSwapTeam(NET.boost) : NET.boost;
     for (const team of ['me', 'foe']) {
       const cols = COLS(team), dir = team === 'me' ? 1 : -1;
       const r = addBuilding(team, 'refinery', cols[2], MAP.rows[2] + 28, true);
@@ -2876,8 +2949,17 @@ function netWith(to, fn) { const p = NET.to; NET.to = to; try { return fn(); } f
 function netScope(fn, teamOf) { return function (...a) { if (!netHosting()) return fn.apply(this, a); return netWith(teamOf(...a), () => fn.apply(this, a)); }; }
 function netSend(o) { if (NET.tr) NET.tr.send(o); }
 function netEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function netEmoji(name) { const n = NET_NAMES.find(p => p[1] === name); return n ? n[0] : '🙂'; }
-function netCleanName(n) { n = String(n || '').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 8); return n || 'Friend'; }
+function netCleanName(n) { return cleanName(n, 'Friend'); }
+const netCleanP = p => p && typeof p === 'object' ? { name: netCleanName(p.name), em: cleanEm(p.em) } : null;
+const netCleanList = a => Array.isArray(a) ? a.slice(0, 4).map(netCleanP).filter(Boolean) : [];
+function netMe() { const p = player(); NET.name = p.name; NET.em = p.em; }
+// the player whose base is `team` on THIS screen ('me' = the blue base on the left): { name, em }
+function netSideP(team) {
+  if (!NET.watch) return team === ME ? { name: NET.name, em: NET.em } : { name: NET.peerName || 'Friend', em: NET.peerEm || '🙂' };
+  const host = NET.room.host || { name: NET.peerName || 'Friend', em: NET.peerEm || '🙂' }, guest = NET.room.guest || { name: 'Friend', em: '🙂' };
+  return (team === 'me') === NET.flip ? guest : host; // flip = the guest's view (guest on the left)
+}
+const netWatchersHtml = () => NET.wnames.length ? `<p class="netsmall">👀 Watching: ${NET.wnames.map(w => `${w.em} ${netEsc(w.name)}`).join(', ')}</p>` : '';
 function netNewCode() { return String(1000 + rint(9000)); }
 function netSid() { return Math.random().toString(36).slice(2, 10); }
 function netR(v) { return Math.abs(v) < 10 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; }
@@ -2886,18 +2968,18 @@ function netAlert(team, sec) { if (team === ME) G.alertT = sec; else if (netHost
 // command building labels in a 2-player game: each player's own base shows their name (called from drawCommand)
 function netBaseName(b, def) {
   if (!G || !G.vs) return def;
-  return (b.team === ME ? NET.name : NET.peerName || 'Friend').toUpperCase().slice(0, 8) + ' HQ';
+  return netSideP(b.team).name.toUpperCase() + ' HQ';
 }
 function netVsHtml() {
-  const me = SIDE(ME), foe = G ? SIDE(otherTeam(ME)) : {};
-  return `${netEmoji(NET.name)} ${netEsc(NET.name)}${G && me.boost ? ' 💪' : ''} <span>🆚</span> ${netEmoji(NET.peerName)} ${netEsc(NET.peerName)}${G && foe.boost ? ' 💪' : ''}`;
+  const L = netSideP('me'), R = netSideP('foe'), b = t => G && G.vs && SIDE(t).boost ? ' 💪' : '';
+  return `${L.em} ${netEsc(L.name)}${b('me')} <span>🆚</span> ${R.em} ${netEsc(R.name)}${b('foe')}`;
 }
 
 // ======================= NET: TRANSPORT =======================
 // netWrap turns a raw string pipe into { send(obj), onMessage, onClose, close() }. Messages are JSON with non-ASCII
 // escaped (so byte size = length) and split into NET_CHUNK pieces (the WebRTC JSON channel refuses >16 KB messages).
 function netWrap(rawSend, rawClose) {
-  const tr = { onMessage: null, onClose: null, closed: false, parts: {} };
+  const tr = { onMessage: null, onClose: null, closed: false, parts: {}, lastRecv: Date.now() };
   tr.send = o => {
     if (tr.closed) return;
     let s;
@@ -2911,7 +2993,7 @@ function netWrap(rawSend, rawClose) {
   };
   tr.recv = s => {
     if (tr.closed || typeof s !== 'string') return;
-    NET.lastRecv = Date.now();
+    tr.lastRecv = Date.now();
     if (s[0] === '~') {
       const a = s.indexOf('|'), b = s.indexOf('|', a + 1), c = s.indexOf('|', b + 1);
       const id = s.slice(1, a), i = +s.slice(a + 1, b), n = +s.slice(b + 1, c);
@@ -2960,14 +3042,13 @@ function netPeerListen(cb) {
   let peer = null, dead = false, tries = 0;
   const attempt = () => {
     const code = netNewCode();
+    let opened = false; // 'open' fires again after a reconnect: only the first one means "the room is ready"
     try { peer = new window.Peer(NET_PREFIX + code, { debug: 0 }); } catch (e) { cb.fail('net'); return; }
-    peer.on('open', () => { if (!dead) cb.open(code); });
+    peer.on('open', () => { if (!dead && !opened) { opened = true; cb.open(code); } });
+    // every device that connects is handed over; its 'hello' decides if it may play or watch (netGreet)
     peer.on('connection', conn => {
       if (dead) return;
-      conn.on('open', () => {
-        if (NET.tr) { try { conn.send(JSON.stringify({ t: 'full' })); } catch (e) { /* */ } setTimeout(() => { try { conn.close(); } catch (e) { /* */ } }, 600); return; }
-        cb.conn(netPeerTr(conn));
-      });
+      conn.on('open', () => { if (!dead) cb.conn(netPeerTr(conn)); });
     });
     peer.on('error', err => {
       if (dead) return;
@@ -2999,7 +3080,8 @@ const NET_BC = 'tc2-net-local';
 function netLocalListen(cb) {
   let bc; try { bc = new BroadcastChannel(NET_BC); } catch (e) { setTimeout(() => cb.fail('net')); return { close() {} }; }
   const sid = netSid(), post = o => { try { bc.postMessage(o); } catch (e) { /* closed */ } };
-  let code = null, guest = null, tr = null, dead = false;
+  let code = null, dead = false;
+  const peers = new Map(); // tab id -> its transport (the guest and any watchers)
   const tryCode = n => {
     const c = netNewCode(); let taken = false;
     const chk = e => { const m = e.data; if (m && m.k === 'taken' && m.room === c) taken = true; };
@@ -3017,13 +3099,14 @@ function netLocalListen(cb) {
     if (dead || !m || !code || m.room !== code || m.from === sid) return;
     if (m.k === 'probe') post({ k: 'taken', room: code, from: sid });
     else if (m.k === 'hello') {
-      if (tr && !tr.closed) { post({ k: 'full', room: code, from: sid, to: m.from }); return; }
-      const g = guest = m.from;
+      const g = m.from; if (peers.has(g)) return;
       post({ k: 'welcome', room: code, from: sid, to: g });
-      tr = netWrap(s => post({ k: 'd', room: code, from: sid, to: g, s }), () => post({ k: 'close', room: code, from: sid, to: g }));
+      const tr = netWrap(s => post({ k: 'd', room: code, from: sid, to: g, s }), () => { peers.delete(g); post({ k: 'close', room: code, from: sid, to: g }); });
+      peers.set(g, tr);
       cb.conn(tr);
-    } else if (tr && m.from === guest && m.to === sid) {
-      if (m.k === 'd') tr.recv(m.s); else if (m.k === 'close') tr.lost();
+    } else if (m.to === sid && peers.has(m.from)) {
+      const tr = peers.get(m.from);
+      if (m.k === 'd') tr.recv(m.s); else if (m.k === 'close') { peers.delete(m.from); tr.lost(); }
     }
   });
   tryCode(0);
@@ -3049,116 +3132,207 @@ function netLocalConnect(code, cb) {
 }
 
 // ======================= NET: SESSION =======================
+// the guest (host side: the one other player) or the host (guest / watcher side)
 function netAttach(tr) {
-  NET.tr = tr;
+  NET.tr = tr; tr.lastRecv = Date.now();
   tr.onMessage = netOnMsg;
   tr.onClose = () => { if (NET.tr === tr) netOnPeerGone(false); };
-  netStartTimers();
+  if (NET.role !== 'host') netStartTimers(); // the host's timers run from the moment the room opens
 }
 function netStartTimers() {
   netStopTimers();
-  NET.lastRecv = Date.now();
-  NET.timers.push(setInterval(() => {
-    if (!NET.tr) return;
-    netSend({ t: 'hb' });
-    if (Date.now() - NET.lastRecv > NET_TIMEOUT) netOnPeerGone(false);
-  }, 1000));
+  NET.timers.push(setInterval(netBeat, 1000));
   if (NET.role === 'host') NET.timers.push(setInterval(netTick, Math.round(1000 / NET_HZ)));
 }
 function netStopTimers() { NET.timers.forEach(clearInterval); NET.timers = []; }
-// close the current friend's connection but keep the room open (host in the lobby)
+// heartbeats both ways every second; a pipe that has been quiet for NET_TIMEOUT is gone
+function netBeat() {
+  const now = Date.now();
+  for (const w of [...NET.watchers]) { w.tr.send({ t: 'hb' }); if (now - w.tr.lastRecv > NET_TIMEOUT) netDropWatcher(w); }
+  const tr = NET.tr; if (!tr) return;
+  tr.send({ t: 'hb' });
+  if (now - tr.lastRecv > NET_TIMEOUT) netOnPeerGone(false);
+}
+// close the current friend's connection but keep the room (and its watchers) open (host in the lobby)
 function netDropConn() {
-  const tr = NET.tr; NET.tr = null; netStopTimers();
+  const tr = NET.tr; NET.tr = null; NET.peerName = ''; NET.peerEm = '';
   if (tr) { tr.onClose = tr.onMessage = null; tr.close(); }
 }
-// leave everything: optional goodbye, close connection + room, forget the role
-function netShutdown(bye) {
+// leave everything: optional goodbye, close connections + room, forget the role. Watchers always get a goodbye
+// (who = the player who left, when that is why the game stopped).
+function netShutdown(bye, who) {
   NET.sess++;
-  const tr = NET.tr, L = NET.listener;
+  const tr = NET.tr, L = NET.listener, ws = NET.watchers;
   if (tr && bye) netSend({ t: 'bye' });
+  for (const w of ws) { w.tr.onMessage = w.tr.onClose = null; w.tr.send({ t: 'bye', who }); }
   netStopTimers();
   NET.tr = null; NET.listener = null; NET.role = null; NET.gp = false; NET.gpCard = false;
+  NET.watchers = []; NET.wnames = []; NET.watch = false; NET.flip = false; NET.viewN = 0; NET.room = {}; NET.cardFn = null;
   if (tr) { tr.onClose = tr.onMessage = null; }
-  // give the goodbye a moment to leave before closing the pipe
-  setTimeout(() => { if (tr) tr.close(); if (L) L.close(); }, tr && bye ? 250 : 0);
+  // give the goodbyes a moment to leave before closing the pipes
+  setTimeout(() => { if (tr) tr.close(); for (const w of ws) w.tr.close(); if (L) L.close(); }, (tr && bye) || ws.length ? 250 : 0);
 }
-window.addEventListener('pagehide', () => { if (NET.tr) netSend({ t: 'bye' }); });
-function netOnPeerGone(left) {
-  const who = NET.peerName || 'Your friend';
+window.addEventListener('pagehide', () => { if (NET.tr) netSend({ t: 'bye' }); for (const w of NET.watchers) w.tr.send({ t: 'bye' }); });
+function netOnPeerGone(left, who) {
+  const peer = NET.peerName || 'Your friend', watch = NET.watch;
   if (NET.role === 'host' && NET.listener && !(G && G.vs)) { // still in the lobby: keep the room open for a new friend
-    netDropConn(); netWaiting(NET.code, `${who} left.`); return;
+    netDropConn(); netWaiting(NET.code, `${peer} left.`); netRoomChanged(); return;
   }
   const inGame = !!(G && G.vs);
-  netShutdown(false);
+  netShutdown(false, NET.role === 'host' ? peer : undefined);
   if (inGame) { G.mode = 'over'; G.ended = true; }
-  showCard(`<h2>${left ? '👋' : '📡'} ${netEsc(left ? `${who} left the game` : 'Lost connection')}</h2>
-    <p>${inGame ? 'The game stopped. ' : ''}You can play together again from the menu.</p>`, [{ t: '🏠 Menu', cls: 'green', fn: showMenu }]);
+  const title = !watch ? (left ? `${peer} left the game` : 'Lost connection')
+    : who ? `${who} left the game` : left ? `${peer} closed the room` : 'Lost connection';
+  showCard(`<h2>${left ? '👋' : '📡'} ${netEsc(title)}</h2>
+    <p>${inGame ? 'The game stopped. ' : ''}You can ${watch ? 'watch' : 'play together'} again from the menu.</p>`, [{ t: '🏠 Menu', cls: 'green', fn: showMenu }]);
 }
 function netOnMsg(m) {
   if (!m || typeof m.t !== 'string') return;
   const host = NET.role === 'host';
   switch (m.t) {
     case 'hb': return;
-    case 'bye': netOnPeerGone(true); return;
-    case 'hello':
+    case 'bye': netOnPeerGone(true, m.who ? netCleanName(m.who) : ''); return;
+    case 'hello': // (netGreet already checked the version and that the player seat is free)
       if (!host) return;
-      if (m.v !== NET_V) { netSend({ t: 'full', why: 'version' }); return; }
-      NET.peerName = netCleanName(m.name);
-      netSend({ t: 'welcome', v: NET_V, name: NET.name, boost: NET.boost });
+      NET.peerName = netCleanName(m.name); NET.peerEm = cleanEm(m.em);
+      netSend({ t: 'welcome', v: NET_V, name: NET.name, em: NET.em, boost: NET.boost, w: NET.wnames });
       if (!(G && G.vs)) { snd('goal'); netConnectedHost(); }
+      netRoomChanged();
       return;
     case 'welcome':
       if (host) return;
-      NET.peerName = netCleanName(m.name); NET.boost = m.boost || null;
-      snd('goal'); netConnectedGuest();
+      NET.peerName = netCleanName(m.name); NET.peerEm = cleanEm(m.em); NET.boost = m.boost || null; NET.wnames = netCleanList(m.w);
+      if (NET.watch) NET.room = { host: { name: NET.peerName, em: NET.peerEm }, guest: netCleanP(m.guest) };
+      snd('goal'); if (NET.watch) netWatchLobby(); else netConnectedGuest();
       return;
+    case 'room': { // who is in the room changed (host -> everyone)
+      if (host) return;
+      const n0 = NET.wnames.length; NET.wnames = netCleanList(m.w);
+      if (NET.watch) { NET.room.guest = netCleanP(m.guest); NET.boost = m.boost || null; }
+      else if (NET.wnames.length > n0 && G && G.vs && G.mode === 'run') toast(`👀 ${NET.wnames[NET.wnames.length - 1].name} is watching!`);
+      netRedrawLobby();
+      return;
+    }
     case 'full': {
       if (host) return;
-      const code = NET.code; netShutdown(false);
-      netJoinPad('', m.why === 'version' ? 'Please reload the game on both devices.' : `Room ${code} already has two players.`);
+      const code = NET.code, watch = NET.watch; netShutdown(false);
+      if (m.why === 'version') { netJoinPad('', 'Please reload the game on every device.'); return; }
+      if (!watch && m.watch) { // both players are already there: watching is still possible
+        netCard(`<h2>Room ${netEsc(code)} is full</h2><p>Two players are already playing. You can watch them! 👀</p>`,
+          [{ t: '👀 Watch', cls: 'green', fn: () => netJoin(code, true) }, { t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+        return;
+      }
+      netJoinPad('', watch ? `Room ${code} already has someone watching.` : `Room ${code} already has two players.`);
       return;
     }
     case 'lobby': if (!host) { NET.boost = m.boost || null; netBoostInfo(); } return;
-    case 'start': if (!host) { NET.gid = m.g; NET.boost = m.boost || null; netBeginGame(); } return;
+    case 'start': if (!host) { NET.gid = m.g; NET.boost = m.boost || null; netBeginGame(!!m.late); } return;
     case 's': if (!host) netApply(m); return;
-    case 'end': if (!host && netGuest() && m.g === NET.gid && !G.ended) { G.ended = true; G.mode = 'over'; netEndLocal(m.win === 'foe'); } return;
+    case 'end':
+      if (!host && netGuest() && m.g === NET.gid && !G.ended) { G.ended = true; G.mode = 'over'; if (NET.watch) netWatchEnd(m.win); else netEndLocal(m.win === 'foe'); }
+      return;
     case 'pause': if (host) netOnGuestPause(!!m.on); return;
     case 'act': case 'tap': case 'place': if (host) netOnCmd(m); return;
   }
 }
+// ----- host: a new device connected. Its 'hello' says play or watch; a full room gets 'full' (and can still watch) -----
+function netGreet(tr) {
+  const to = setTimeout(() => tr.close(), NET_TIMEOUT);
+  const refuse = m => { tr.send(m); setTimeout(() => tr.close(), 600); };
+  tr.onClose = () => clearTimeout(to);
+  tr.onMessage = m => {
+    if (!m || m.t !== 'hello') return;
+    clearTimeout(to); tr.onMessage = tr.onClose = null;
+    const canWatch = NET.watchers.length < NET_WATCH_MAX;
+    if (m.v !== NET_V) { refuse({ t: 'full', why: 'version' }); return; }
+    if (m.watch) { if (canWatch) netAddWatcher(tr, m); else refuse({ t: 'full', why: 'watch' }); return; }
+    if (NET.tr) { refuse({ t: 'full', watch: canWatch }); return; }
+    netAttach(tr); netOnMsg(m);
+  };
+}
+function netAddWatcher(tr, m) {
+  const w = { tr, name: netCleanName(m.name), em: cleanEm(m.em), S: netNewS(), vn: 0, live: false };
+  tr.lastRecv = Date.now();
+  NET.watchers.push(w);
+  tr.onMessage = mm => {
+    if (!mm) return;
+    if (mm.t === 'bye') netDropWatcher(w);
+    else if (mm.t === 'view' && isFinite(mm.n)) { w.vn = +mm.n; w.S = netNewS(); } // swapped sides: send everything again
+  };
+  tr.onClose = () => netDropWatcher(w);
+  tr.send({ t: 'welcome', v: NET_V, watch: true, name: NET.name, em: NET.em, ...netRoomInfo() });
+  if (G && G.vs && G.net === 'host' && !G.ended) { tr.send({ t: 'start', g: NET.gid, boost: NET.boost, late: true }); w.live = true; } // joins mid-game
+  if (G && G.vs && G.mode === 'run') toast(`👀 ${w.name} is watching!`);
+  netRoomChanged();
+}
+function netDropWatcher(w) {
+  const i = NET.watchers.indexOf(w); if (i < 0) return;
+  NET.watchers.splice(i, 1);
+  w.tr.onMessage = w.tr.onClose = null; w.tr.close();
+  netRoomChanged();
+}
+function netRoomInfo() {
+  return { guest: NET.tr && NET.peerName ? { name: NET.peerName, em: NET.peerEm } : null, boost: NET.boost, w: NET.watchers.map(w => ({ name: w.name, em: w.em })) };
+}
+// host: tell everyone who is in the room now (and redraw my lobby card if it is showing)
+function netRoomChanged(redraw = true) {
+  if (NET.role !== 'host') return;
+  const m = { t: 'room', ...netRoomInfo() };
+  NET.wnames = m.w;
+  if (NET.tr) NET.tr.send(m);
+  for (const w of NET.watchers) w.tr.send(m);
+  if (redraw) netRedrawLobby();
+}
+// ----- leaving: ask first whenever it would stop the battle or leave someone behind -----
+const netResume = () => { hideOverlay(); NET.myCard = false; netGuestPauseSync(); }; // "Keep playing": back to the battle
+function netAskLeave(back) {
+  const battle = !!(G && G.vs && G.mode === 'run'), peer = netEsc(NET.peerName || 'Your friend');
+  if (!battle && !NET.tr && !NET.watchers.length) { showMenu(); return; }
+  let h, p;
+  if (NET.watch) { h = 'Stop watching? 👀'; p = 'You can watch again with the room number.'; }
+  else if (battle) { h = 'Leave the game?'; p = `The battle stops for ${peer} too.`; }
+  else if (NET.tr) { h = NET.role === 'host' ? 'Close the room?' : 'Leave the room?'; p = `${peer} can't play with you any more.`; }
+  else { h = 'Close the room?'; p = `${netEsc(NET.wnames.map(w => w.name).join(' and '))} can't watch any more.`; }
+  if (battle && !NET.watch) { NET.myCard = true; netGuestPauseSync(); NET.gpCard = false; }
+  const stay = battle ? (NET.watch ? 'Keep watching ▶' : 'Keep playing ▶') : 'Stay ▶';
+  showCard(`<h2>${h}</h2><p>${p}</p>${ASK}`, [{ t: stay, cls: 'green', fn: back }, { t: 'Leave 🏠', cls: 'red', fn: showMenu }]);
+}
 
 // ======================= NET: LOBBY UI =======================
-function netCard(html, btns) {
+// again = a function that draws this card again (lobby cards redraw when someone joins or leaves the room)
+function netCard(html, btns, again) {
   showCard(html, btns || []);
-  const c = $('#overlay .card'); if (c) c.classList.add('netcard');
+  const c = $('#overlay .card');
+  if (c) { c.classList.add('netcard'); if (again) { c.dataset.net = '1'; NET.cardFn = again; } }
   return $('#overlay');
+}
+function netRedrawLobby() {
+  if (!NET.cardFn || !$('#overlay.show .card[data-net]')) return;
+  NET.cardFn();
+  const c = $('#overlay .card'); if (c) c.style.animation = 'none'; // no pop-in for a redraw
 }
 function netMenuButton() {
   const card = $('#overlay .card.menu'); if (!card || $('#netPlay')) return;
-  card.style.position = 'relative';
   const b = document.createElement('button');
   b.id = 'netPlay'; b.className = 'tile netplay';
-  b.innerHTML = '<div class="em">👨👧</div><b>Play Together</b><span>2 devices · live!</span>';
+  b.innerHTML = '<div class="em">🎮</div><b>Play Together</b><span>2 players · live!</span>';
   b.onclick = () => { snd('tap'); netLobby(); };
   card.appendChild(b);
 }
-function netLobby() {
-  netShutdown(true);
-  const o = netCard(`<h2>👨👧 Play Together</h2><p>Who is playing on <b>this</b> device?</p>
-    <div class="netnames">${NET_NAMES.map(([em, nm]) => `<button class="nbtn ${nm === NET.name ? 'sel' : ''}" data-name="${nm}"><span class="em">${em}</span>${nm}</button>`).join('')}</div>`,
-    [{ t: '⬅ Back', cls: 'gray', fn: showMenu }]);
-  o.querySelectorAll('[data-name]').forEach(el => el.onclick = () => {
-    snd('tap'); NET.name = el.dataset.name; SAVE.netName = NET.name; save(); netChoose();
-  });
-}
+function netLobby() { netChoose(); }
 function netChoose() {
-  netShutdown(true);
-  netCard(`<h2>${netEmoji(NET.name)} Hi ${netEsc(NET.name)}!</h2><p>One device makes a room. The other device joins it.</p>
-    <div class="netbig"><button class="nbtn" id="netMake" style="background:#3b82f6"><span class="em">📡</span>Make a room</button>
-    <button class="nbtn" id="netJoin" style="background:#22c55e"><span class="em">🔑</span>Join a room</button></div>`,
-    [{ t: '⬅ Back', cls: 'gray', fn: netLobby }]);
+  netShutdown(true); netMe();
+  netCard(`<h2>🎮 Play Together</h2>
+    <p>Playing on this device: <button class="pchip inl" id="netWho">${NET.em} ${netEsc(NET.name)} ✏️</button></p>
+    <p>One device makes a room. The other device joins it. One more can watch!</p>
+    <div class="netbig three"><button class="nbtn" id="netMake" style="background:#3b82f6"><span class="em">📡</span>Make a room</button>
+    <button class="nbtn" id="netJoin" style="background:#22c55e"><span class="em">🔑</span>Join a room</button>
+    <button class="nbtn" id="netWatch" style="background:#f59e0b"><span class="em">👀</span>Watch a game</button></div>`,
+    [{ t: '⬅ Back', cls: 'gray', fn: showMenu }]);
+  $('#netWho').onclick = () => { snd('tap'); showWho(netChoose); };
   $('#netMake').onclick = () => { snd('tap'); netHost(); };
-  $('#netJoin').onclick = () => { snd('tap'); netJoinPad(''); };
+  $('#netJoin').onclick = () => { snd('tap'); NET.padWatch = false; netJoinPad(''); };
+  $('#netWatch').onclick = () => { snd('tap'); NET.padWatch = true; netJoinPad(''); };
 }
 function netFail(msg, retry) {
   netShutdown(false);
@@ -3166,26 +3340,28 @@ function netFail(msg, retry) {
 }
 async function netHost() {
   netShutdown(true);
-  NET.role = 'host'; const sess = NET.sess;
+  NET.role = 'host'; NET.flip = false; netMe(); const sess = NET.sess;
   netCard('<h2>📡 Making a room…</h2><p>Just a moment!</p>', [{ t: '⬅ Back', cls: 'gray', fn: netChoose }]);
   try { await netTransportReady(); } catch (e) { if (sess === NET.sess) netFail('Could not reach the game helper on the internet. Check Wi-Fi and try again.', netHost); return; }
   if (sess !== NET.sess) return;
   NET.listener = netListen({
-    open: code => { if (sess !== NET.sess) return; NET.code = code; netWaiting(code); },
-    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netAttach(tr); },
+    open: code => { if (sess !== NET.sess) return; NET.code = code; netStartTimers(); netWaiting(code); },
+    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netGreet(tr); },
     fail: () => { if (sess === NET.sess) netFail('Could not make a room. Check Wi-Fi and try again.', netHost); },
   });
 }
 function netWaiting(code, note) {
+  const again = () => netWaiting(code, note);
   netCard(`<h2>📡 Your room number</h2><div class="netcode">${code}</div>
-    <p>On the other device tap <b>👨👧 Play Together</b> → <b>🔑 Join a room</b> and type this number.</p>
-    <p class="netwait">${note ? netEsc(note) + ' ' : ''}Waiting for a friend <span class="netbob">⏳</span></p>`,
-    [{ t: '⬅ Back', cls: 'gray', fn: netChoose }]);
+    <p>On the other device tap <b>🎮 Play Together</b> → <b>🔑 Join a room</b> and type this number.</p>
+    <p class="netsmall">Someone who only wants to watch taps <b>👀 Watch a game</b> and types the same number.</p>
+    <p class="netwait">${note ? netEsc(note) + ' ' : ''}Waiting for a friend <span class="netbob">⏳</span></p>${netWatchersHtml()}`,
+    [{ t: '⬅ Back', cls: 'gray', fn: () => NET.watchers.length ? netAskLeave(again) : netChoose() }], again);
 }
 function netJoinPad(digits, msg) {
   if (NET.role) netShutdown(true);
   NET.pad = digits || '';
-  const o = netCard(`<div class="netjoin"><div class="netjoinL"><h2>🔑 Join a room</h2><p>Type the room number</p>
+  const o = netCard(`<div class="netjoin"><div class="netjoinL"><h2>${NET.padWatch ? '👀 Watch a game' : '🔑 Join a room'}</h2><p>Type the room number</p>
       <div class="netdigits" id="netPadDigits"></div><p class="netmsg" id="netPadMsg">${netEsc(msg || '')}</p></div>
     <div class="netpad" id="netPadKeys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'Go'].map(k =>
       `<button data-k="${k}" class="${k === 'Go' ? 'go' : k === '⌫' ? 'del' : ''}">${k === 'Go' ? 'Go ▶' : k}</button>`).join('')}</div></div>`,
@@ -3200,7 +3376,7 @@ function netPadShow() {
 }
 function netPadKey(k) {
   if (!$('#netPadKeys')) return;
-  if (k === 'Go') { if (NET.pad.length === 4) { snd('tap'); netJoin(NET.pad); } else nope($('#netPadKeys .go')); return; }
+  if (k === 'Go') { if (NET.pad.length === 4) { snd('tap'); netJoin(NET.pad, NET.padWatch); } else nope($('#netPadKeys .go')); return; }
   if (k === '⌫') NET.pad = NET.pad.slice(0, -1); else if (NET.pad.length < 4) NET.pad += k; else { nope(); return; }
   snd('tap'); netPadShow(); $('#netPadMsg').textContent = '';
 }
@@ -3208,15 +3384,15 @@ document.addEventListener('keydown', e => {
   if (G || !$('#netPadKeys')) return;
   if (/^[0-9]$/.test(e.key)) netPadKey(e.key); else if (e.key === 'Backspace') netPadKey('⌫'); else if (e.key === 'Enter') netPadKey('Go');
 });
-async function netJoin(code) {
+async function netJoin(code, watch = false) {
   netShutdown(true);
-  NET.role = 'guest'; NET.code = code; const sess = NET.sess;
+  NET.role = 'guest'; NET.watch = NET.padWatch = !!watch; NET.flip = true; NET.code = code; netMe(); const sess = NET.sess;
   netCard(`<h2>📡 Connecting…</h2><div class="netcode small">${code}</div><p>Looking for the room <span class="netbob">🔎</span></p>`,
     [{ t: '⬅ Back', cls: 'gray', fn: () => netJoinPad(code) }]);
   try { await netTransportReady(); } catch (e) { if (sess === NET.sess) netFail('Could not reach the game helper on the internet. Check Wi-Fi and try again.', () => netJoin(code)); return; }
   if (sess !== NET.sess) return;
   NET.listener = netConnect(code, {
-    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netAttach(tr); netSend({ t: 'hello', v: NET_V, name: NET.name }); },
+    conn: tr => { if (sess !== NET.sess) { tr.close(); return; } netAttach(tr); netSend({ t: 'hello', v: NET_V, name: NET.name, em: NET.em, watch: NET.watch }); },
     fail: why => {
       if (sess !== NET.sess) return;
       netShutdown(false);
@@ -3228,16 +3404,29 @@ function netConnectedHost() {
   const o = netCard(`<h2>Connected! 🎉</h2><div class="netvs">${netVsHtml()}</div>
     <p>Kid boost 💪 <span class="netsmall">(+50% gold, a stronger HQ and a Secret Spy 🕵️ for one player)</span></p>
     <div class="netopts">${[[null, '⚖️ Fair fight'], ['me', '💪 ' + netEsc(NET.name)], ['foe', '💪 ' + netEsc(NET.peerName)]].map(([v, l]) =>
-      `<button class="nopt" data-boost="${v || ''}">${l}</button>`).join('')}</div>`,
-    [{ t: '▶ Start!', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: showMenu }]);
+      `<button class="nopt" data-boost="${v || ''}">${l}</button>`).join('')}</div>${netWatchersHtml()}`,
+    [{ t: '▶ Start!', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: () => netAskLeave(netConnectedHost) }], netConnectedHost);
   const mark = () => o.querySelectorAll('[data-boost]').forEach(el => el.classList.toggle('sel', (el.dataset.boost || null) === NET.boost));
-  o.querySelectorAll('[data-boost]').forEach(el => el.onclick = () => { snd('tap'); NET.boost = el.dataset.boost || null; netSend({ t: 'lobby', boost: NET.boost }); mark(); });
+  o.querySelectorAll('[data-boost]').forEach(el => el.onclick = () => {
+    snd('tap'); NET.boost = el.dataset.boost || null; netSend({ t: 'lobby', boost: NET.boost }); netRoomChanged(false); mark();
+  });
   mark();
 }
 function netConnectedGuest() {
   netCard(`<h2>Connected! 🎉</h2><div class="netvs">${netVsHtml()}</div><p id="netBoostInfo"></p>
-    <p class="netwait">Waiting for ${netEsc(NET.peerName)} to start <span class="netbob">⏳</span></p>`, [{ t: '🏠', cls: 'gray', fn: showMenu }]);
+    <p class="netwait">Waiting for ${netEsc(NET.peerName)} to start <span class="netbob">⏳</span></p>${netWatchersHtml()}`,
+    [{ t: '🏠', cls: 'gray', fn: () => netAskLeave(netConnectedGuest) }], netConnectedGuest);
   netBoostInfo();
+}
+// a watcher waiting for the next game (redrawn when the second player comes or goes)
+function netWatchLobby() {
+  const h = NET.room.host || { name: NET.peerName, em: NET.peerEm }, g = NET.room.guest;
+  const boosted = NET.boost === 'me' ? h : NET.boost === 'foe' ? g : null;
+  netCard(`<h2>👀 Watching room ${netEsc(NET.code)}</h2>
+    <div class="netvs">${h.em} ${netEsc(h.name)} <span>🆚</span> ${g ? `${g.em} ${netEsc(g.name)}` : '❔'}</div>
+    <p>${boosted ? `💪 Kid boost for ${netEsc(boosted.name)}` : '⚖️ Fair fight'}</p>
+    <p class="netwait">${g ? `Waiting for ${netEsc(h.name)} to start` : 'Waiting for the second player'} <span class="netbob">⏳</span></p>`,
+    [{ t: '🏠', cls: 'gray', fn: () => netAskLeave(netWatchLobby) }], netWatchLobby);
 }
 function netBoostInfo() {
   const el = $('#netBoostInfo'); if (!el) return;
@@ -3250,39 +3439,49 @@ function netNewGame() {
   try { newGame(MISSIONS.length, true); } finally { MISSIONS.pop(); }
   G.net = NET.role; G.gid = NET.gid;
   NET.ents = new Map(); NET.lists = {}; NET.cmd = { me: {}, foe: {} };
-  NET.sent = new Map(); NET.sentLists = {}; NET.sentCmd = { me: {}, foe: {} }; NET.evq = [];
+  NET.S = netNewS(); for (const w of NET.watchers) w.S = netNewS();
+  NET.evq = []; NET.evw = [];
   NET.snapAt = performance.now(); NET.pend = 0; NET.hostPausedAt = 0; NET.gpCard = false; NET.gp = false; NET.myCard = false; NET.sentPause = false;
   NET.gq = {}; NET.gview = {}; NET.gNavyT = {};
   $('#spdBtn').style.opacity = 0.35;
+  if (NET.watch) { $('#bar').style.display = 'none'; closeTray(); lookAtPt(MAP.WW / 2, MAP.hq.y); refreshHud(); } // watchers get no buttons
 }
 function netStartMatch() {
   if (NET.role !== 'host' || !NET.tr) { showMenu(); return; }
   NET.gid++;
-  netSend({ t: 'start', g: NET.gid, boost: NET.boost, names: [NET.name, NET.peerName] });
+  const m = { t: 'start', g: NET.gid, boost: NET.boost };
+  netSend(m);
+  for (const w of NET.watchers) { w.tr.send(m); w.live = true; }
   netBeginGame();
 }
-function netBeginGame() {
+// late = a watcher joining a game that is already running (no countdown)
+function netBeginGame(late) {
   netNewGame();
+  if (late) { hideOverlay(); toast('👀 Watching!'); return; }
   const g = G; let n = 3;
   const step = () => {
     if (G !== g || G.mode !== 'run') return;
+    if ($('#overlay.show .askmark')) { setTimeout(step, 300); return; } // a "Leave?" question is open: wait
     if (n > 0) {
-      showCard(`<div class="netvs">${netVsHtml()}</div><div class="netcd">${n}</div><p>Knock down ${netEsc(NET.peerName.toUpperCase())} HQ to win!</p>`, []);
+      const sub = NET.watch ? '👀 Get ready to watch!' : `Knock down ${netEsc(netSideP('foe').name.toUpperCase())} HQ to win!`;
+      showCard(`<div class="netvs">${netVsHtml()}</div><div class="netcd">${n}</div><p>${sub}</p>`, []);
       snd('tap'); n--; setTimeout(step, 1000); return;
     }
-    hideOverlay(); snd('attack'); toast('GO! ⚔️');
-    say('Commander, the battle begins!', { force: true, pitch: 1.05 });
+    hideOverlay(); snd('attack'); toast(NET.watch ? '👀 The battle begins!' : 'GO! ⚔️');
+    say(NET.watch ? 'The battle begins!' : 'Commander, the battle begins!', { force: true, pitch: 1.05 });
   };
   step();
 }
 function netShowPausedCard() {
   NET.gpCard = true;
-  const msg = NET.role === 'host' ? `${netEsc(NET.peerName)} is taking a little break.` : `${netEsc(NET.peerName)} paused the game.`;
-  showCard(`<h2>⏸️ Paused</h2><p>${msg}</p>`, [{ t: 'Leave 🏠', cls: 'gray', fn: showMenu }]);
+  const msg = NET.watch ? 'The players are taking a little break.'
+    : NET.role === 'host' ? `${netEsc(NET.peerName)} is taking a little break.` : `${netEsc(NET.peerName)} paused the game.`;
+  showCard(`<h2>⏸️ Paused</h2><p>${msg}</p>`, [{ t: 'Leave 🏠', cls: 'gray', fn: () => netAskLeave(netResume) }]);
 }
-// guest: ask the host to pause while my 🏠 card is open or my screen is hidden (tablet asleep, other app)
+// guest: ask the host to pause while my 🏠 card is open or my screen is hidden (tablet asleep, other app).
+// A watcher never pauses the game.
 function netGuestPauseSync() {
-  if (!netGuest() || !NET.tr) return;
+  if (!netGuest() || !NET.tr || NET.watch) return;
   const on = !!(NET.myCard || document.hidden) && G.mode === 'run';
   if (on !== NET.sentPause) { NET.sentPause = on; netSend({ t: 'pause', on }); }
 }
@@ -3306,7 +3505,9 @@ function netOnCmd(m) {
 function netEnd(winTeam) {
   if (!G || G.ended) return;
   G.ended = true; G.mode = 'over';
-  netSend({ t: 'end', g: NET.gid, win: winTeam });
+  const m = { t: 'end', g: NET.gid, win: winTeam };
+  netSend(m);
+  for (const w of NET.watchers) if (w.live) w.tr.send(m);
   netTick();
   netEndLocal(winTeam === 'me');
 }
@@ -3326,12 +3527,27 @@ function netEndLocal(iWon) {
 }
 function netEndCard(iWon) {
   const host = NET.role === 'host', winName = iWon ? NET.name : NET.peerName;
-  const btns = host ? [{ t: 'Play again 🔁', cls: 'green', fn: netStartMatch }, { t: '🏠', cls: 'gray', fn: showMenu }] : [{ t: '🏠', cls: 'gray', fn: showMenu }];
+  NET.lastWin = iWon;
+  const home = { t: '🏠', cls: 'gray', fn: () => netAskLeave(() => netEndCard(iWon)) };
+  const btns = host ? [{ t: 'Play again 🔁', cls: 'green', fn: netStartMatch }, home] : [home];
   const wait = host || !NET.tr ? '' : `<p class="netsmall">${netEsc(NET.peerName)} can start a new game.</p>`;
   const mins = Math.floor(G.t / 60), secs = Math.floor(G.t % 60);
   if (iWon) showCard(`<h2>🎉 ${netEsc(winName)} wins!</h2>${starsHtml(3)}<p>You knocked down ${netEsc(NET.peerName.toUpperCase())} HQ!</p>
     <p class="netsmall">Time ${mins}:${String(secs).padStart(2, '0')}</p>${wait}`, btns);
   else showCard(`<h2>Good game!</h2><p>${netEsc(winName)} won this time.</p>${wait}`, btns);
+}
+// watcher: a neutral cheer for the winner (win = the host-side team that won), then wait for the next game
+function netWatchEnd(win) {
+  const g = G;
+  NET.lastWinP = (win === 'me' ? NET.room.host : NET.room.guest) || { name: 'Friend', em: '🙂' };
+  confetti(90); snd('win');
+  setTimeout(() => { if (G === g) netWatchEndCard(); }, 1500);
+}
+function netWatchEndCard() {
+  const p = NET.lastWinP || { name: 'Friend', em: '🙂' }, mins = Math.floor(G.t / 60), secs = Math.floor(G.t % 60);
+  showCard(`<h2>🏆 ${p.em} ${netEsc(p.name)} wins!</h2><p>Good game, both of you! 👏</p>
+    <p class="netsmall">Time ${mins}:${String(secs).padStart(2, '0')}${NET.tr ? ' · Stay here to watch the next game.' : ''}</p>`,
+    [{ t: '🏠', cls: 'gray', fn: () => netAskLeave(netWatchEndCard) }]);
 }
 
 // ======================= NET: SNAPSHOTS (host) =======================
@@ -3350,16 +3566,23 @@ function netSer(v, ents, depth) {
   for (const k in v) { if (k[0] === '_') continue; const s = netSer(v[k], ents, depth + 1); if (s !== undefined) o[k] = s; }
   return o;
 }
-// changed fields of o since `last` (last keeps what the guest has); null if nothing changed
-function netDiff(o, last, ents) {
-  let ch = null;
+// an object's fields in wire form, once per tick for every screen: [[key, wire value, compare string], ...]
+function netRow(o, ents) {
+  const row = [];
   for (const k in o) {
     if (k[0] === '_' || k === 'id') continue;
     let v = o[k];
     if (typeof v === 'number' && v < 0 && NET_CLAMP0.has(k)) v = 0;
     const s = netSer(v, ents, 1);
     if (s === undefined) continue;
-    const cmp = s !== null && typeof s === 'object' ? JSON.stringify(s) : s;
+    row.push([k, s, s !== null && typeof s === 'object' ? JSON.stringify(s) : s]);
+  }
+  return row;
+}
+// changed fields of a row since `last` (last keeps what that screen has); null if nothing changed
+function netDiffRow(row, last) {
+  let ch = null;
+  for (const [k, s, cmp] of row) {
     if (last[k] === cmp || (NET_LOCALKEYS.has(k) && k in last)) continue;
     last[k] = cmp; (ch || (ch = {}))[k] = s;
   }
@@ -3421,50 +3644,60 @@ function netForGuest(fn) {
     G.shake = save.shake; G.alertT = save.alertT; // the guest's shake travels as an event (boom wrapper)
   }
 }
-// dry = full snapshot for debugging, without touching what the guest has been sent
-function netSnapshot(dry) {
+// the world this tick, serialised once for every screen. dry = for debugging (marks no effects as sent)
+function netFrame(dry) {
   const ents = new Set(), lists = {};
-  const S = dry ? { sent: new Map(), lists: {}, cmd: { me: {}, foe: {} } } : { sent: NET.sent, lists: NET.sentLists, cmd: NET.sentCmd };
   for (const k of Object.keys(G)) {
     const arr = G[k];
     if (!Array.isArray(arr) || NET_NOSYNC.has(k) || arr.some(e => !e || typeof e !== 'object')) continue;
     lists[k] = arr; for (const e of arr) ents.add(e);
   }
-  const msg = { t: 's', g: NET.gid, tm: netR(G.t), mode: G.mode, ended: G.ended, paused: !!G.paused || document.hidden, a: {}, c: {}, cm: {} };
-  for (const k in lists) {
-    const ids = lists[k].map(netId), sig = ids.join(',');
-    if (S.lists[k] !== sig) { S.lists[k] = sig; msg.a[k] = ids; }
-  }
-  const live = new Set();
-  for (const e of ents) {
-    const id = netId(e); live.add(id);
-    let last = S.sent.get(id); if (!last) S.sent.set(id, last = {});
-    const ch = netDiff(e, last, ents);
-    if (ch) msg.c[id] = ch;
-  }
-  for (const id of [...S.sent.keys()]) if (!live.has(id)) S.sent.delete(id);
+  const F = { ids: {}, sigs: {}, rows: new Map(), cmd: {}, fx: netNewFx(dry), ev: [], evw: [] };
+  for (const k in lists) { F.ids[k] = lists[k].map(netId); F.sigs[k] = F.ids[k].join(','); }
+  for (const e of ents) F.rows.set(netId(e), netRow(e, ents));
   const keys = netCmdKeys();
   for (const team of ['me', 'foe']) {
     const sd = SIDE(team), o = {};
     for (const k of keys) if (sd[k] !== undefined && typeof sd[k] !== 'function') o[k] = sd[k];
-    const ch = netDiff(o, S.cmd[team], ents);
-    if (ch) msg.cm[team] = ch;
+    F.cmd[team] = netRow(o, ents);
   }
-  const fx = netNewFx(dry);
-  if (fx) msg.e = fx;
-  if (NET.evq.length && !dry) { msg.ev = NET.evq; NET.evq = []; }
+  if (!dry) { F.ev = NET.evq; NET.evq = []; F.evw = NET.evw; NET.evw = []; }
+  return F;
+}
+// one screen's snapshot: only what changed since that screen's state S. watcher = world sounds only
+function netSnapshot(F, S, watcher) {
+  const msg = { t: 's', g: NET.gid, tm: netR(G.t), mode: G.mode, ended: G.ended, paused: !!G.paused || document.hidden, a: {}, c: {}, cm: {} };
+  for (const k in F.ids) if (S.lists[k] !== F.sigs[k]) { S.lists[k] = F.sigs[k]; msg.a[k] = F.ids[k]; }
+  for (const [id, row] of F.rows) {
+    let last = S.sent.get(id); if (!last) S.sent.set(id, last = {});
+    const ch = netDiffRow(row, last);
+    if (ch) msg.c[id] = ch;
+  }
+  for (const id of [...S.sent.keys()]) if (!F.rows.has(id)) S.sent.delete(id);
+  for (const team of ['me', 'foe']) { const ch = netDiffRow(F.cmd[team], S.cmd[team]); if (ch) msg.cm[team] = ch; }
+  if (F.fx) msg.e = F.fx;
+  const ev = watcher ? F.evw : F.ev;
+  if (ev.length) msg.ev = ev;
   return msg;
 }
 function netTick() {
-  if (!netHosting() || G.gid !== NET.gid || !NET.tr) return;
+  if (!netHosting() || G.gid !== NET.gid || (!NET.tr && !NET.watchers.length)) return;
   if (NET.gp && !G.paused && G.mode === 'run') netShowPausedCard(); // the guest is still on its break
-  netSend(netSnapshot());
+  const F = netFrame();
+  if (NET.tr) NET.tr.send(netSnapshot(F, NET.S));
+  for (const w of NET.watchers) if (w.live) { const m = netSnapshot(F, w.S, true); m.vn = w.vn; w.tr.send(m); }
 }
 // queue a feedback event for the guest's screen (sent with the next snapshot)
 function netEv(...a) {
   if (NET.noRelay || !netHosting()) return;
   if (a[0] === 'snd' && NET.evq.some(e => e[0] === 'snd' && e[1] === a[1])) return;
   NET.evq.push(a); if (NET.evq.length > 80) NET.evq.shift();
+}
+// the same for watchers: battle sounds and screen shakes only
+function netEvW(...a) {
+  if (NET.noRelay || !netHosting() || !NET.watchers.length) return;
+  if (a[0] === 'snd' && NET.evw.some(e => e[0] === 'snd' && e[1] === a[1])) return;
+  NET.evw.push(a); if (NET.evw.length > 80) NET.evw.shift();
 }
 
 // ======================= NET: MIRRORED VIEW (guest) =======================
@@ -3501,9 +3734,12 @@ function netResolve(v) {
   if (Array.isArray(v)) return v.map(netResolve);
   const o = {}; for (const k in v) o[k] = netResolve(v[k]); return o;
 }
+// NET.flip: mirror the host's world (the guest, and watchers on the guest's side); watchers on the host's side see
+// it as it is. A watcher ignores snapshots made before its last side swap (m.vn).
 function netApply(m) {
   if (!netGuest() || m.g !== NET.gid) return;
-  const WW = MAP.WW, now = performance.now();
+  if (NET.watch && (m.vn || 0) !== NET.viewN) return;
+  const WW = MAP.WW, now = performance.now(), flip = NET.flip, mir = flip ? netMir : (k, v) => v;
   NET.gap = clamp(NET.gap * 0.8 + clamp(now - NET.snapAt, 30, 400) * 0.2, 40, 250); NET.snapAt = now;
   // positions glide from where they are drawn now to the new value over one snapshot gap (_f = from, _t = to)
   for (const e of NET.ents.values()) if (e._t) for (const k in e._t) e._f[k] = e[k];
@@ -3511,9 +3747,9 @@ function netApply(m) {
     const id = +sid, ch = m.c[sid];
     let e = NET.ents.get(id); const fresh = !e;
     if (fresh) { e = { id, _f: {}, _t: {} }; NET.ents.set(id, e); }
-    const team = ch.team !== undefined ? ch.team : netSwapTeam(e.team); // host-side team, for colours
+    const team = ch.team !== undefined ? ch.team : flip ? netSwapTeam(e.team) : e.team; // host-side team, for colours
     for (const k in ch) {
-      const v = netMir(k, ch[k], WW, team);
+      const v = mir(k, ch[k], WW, team);
       if (netHasRef(v)) { (e._r || (e._r = {}))[k] = v; continue; }
       if (e._r) delete e._r[k];
       if (NET_LERP.has(k) && typeof v === 'number') {
@@ -3533,17 +3769,17 @@ function netApply(m) {
   if (fort) G.fort = fort;
   // commander state: my side (view 'me') is the host's 'foe'. The build tool stays local.
   for (const team of ['me', 'foe']) if (m.cm && m.cm[team]) Object.assign(NET.cmd[team], m.cm[team]);
-  let pend = NET.pend && now < NET.pend;
+  let pend = !NET.watch && NET.pend && now < NET.pend;
   if (pend && NET.cmd.foe.flag) { const f = netMir('flag', NET.cmd.foe.flag, WW); if (Math.abs(f.x - G.flag.x) < 2 && Math.abs(f.y - G.flag.y) < 2) pend = NET.pend = 0; }
   const put = (sd, raw, mine) => {
     for (const k in raw) {
       if (mine && (k === 'tool' || (pend && (k === 'flag' || k === 'attackMode')) || ((k === 'droneAtk' || k === 'shipAtk') && now < (NET.grpPend || 0)))) continue;
-      sd[k] = netMir(k, raw[k], WW);
+      sd[k] = mir(k, raw[k], WW);
     }
   };
-  put(G, NET.cmd.foe, true); put(G.ai, NET.cmd.me, false);
+  put(G, flip ? NET.cmd.foe : NET.cmd.me, true); put(G.ai, flip ? NET.cmd.me : NET.cmd.foe, false);
   G.t = m.tm; G.mode = m.mode; G.ended = m.ended;
-  for (const n in m.e || {}) { const arr = G[n] || (G[n] = []); for (const p of m.e[n]) arr.push(netMir('', p, WW)); }
+  for (const n in m.e || {}) { const arr = G[n] || (G[n] = []); for (const p of m.e[n]) arr.push(mir('', p, WW)); }
   for (const e of m.ev || []) netPlayEv(e);
   netLaserSounds();
   // pausing: the host pauses for both (any card on the host); my own cards pause me
@@ -3573,6 +3809,18 @@ function netLaserSounds() {
     }
     b._on = on; b._cool = cool;
   }
+}
+// watcher ⇄ button: watch from the other player's side. The host then sends everything again (new view number);
+// until it arrives the old picture just stays.
+function netSwapView() {
+  if (!NET.watch || !netGuest()) return;
+  NET.flip = !NET.flip; NET.viewN++;
+  netSend({ t: 'view', n: NET.viewN });
+  NET.ents = new Map(); NET.lists = {}; NET.cmd = { me: {}, foe: {} };
+  for (const n of NET_FX_ARRAYS) G[n] = [];
+  [G.boost, G.ai.boost] = [G.ai.boost, G.boost];
+  CAM.x = MAP.WW - W - CAM.x; clampCam();
+  snd('tap'); toast(`👀 ${netSideP('me').name}'s side`); refreshHud();
 }
 // the guest's update(): no simulation, just glide entities toward the last snapshot and animate effects
 function netGuestTick(dt) {
@@ -3690,7 +3938,7 @@ function netGuestTick(dt) {
     if (h.team === 'foe' && st === 'unload' && h.st === 'find') netWith('foe', () => snd('coin'));
   };
   const _boom = boom;
-  boom = function (x, y) { _boom(x, y); netEv('shake', 0.45); };
+  boom = function (x, y) { _boom(x, y); netEv('shake', 0.45); netEvW('shake', 0.45); };
   const _kill = kill;
   kill = function (t) {
     if (!netHosting()) return _kill(t);
@@ -3705,11 +3953,13 @@ function netGuestTick(dt) {
   // feedback routing (host): NET.to 'me' = host only, 'foe' = guest only, null = both, 'x' = nobody
   const route = (fn, name, mirrorArgs) => function (...a) {
     if (!netHosting()) return fn.apply(this, a);
-    if (NET.cap) { netEv(name, ...(mirrorArgs ? mirrorArgs(a) : a)); return; } // replaying for the guest's view
+    // replaying for the guest's view (watchers see that view too, so they hear its sounds)
+    if (NET.cap) { netEv(name, ...(mirrorArgs ? mirrorArgs(a) : a)); if (name === 'snd') netEvW('snd', a[0]); return; }
     if (name === 'snd' && NET_LOCAL_SFX.has(a[0])) return fn.apply(this, a);
     const to = name === 'snd' && NET_WORLD_SFX.has(a[0]) ? null : NET.to;
     if (to === null || to === 'me') fn.apply(this, a);
     if (to === null || to === 'foe') netEv(name, ...(mirrorArgs ? mirrorArgs(a) : a));
+    if (to === null && name === 'snd') netEvW('snd', a[0]); // watchers: world sounds, never a player's own feedback
   };
   snd = route(snd, 'snd', a => [a[0]]);
   say = route(say, 'say', a => [String(a[0]), a[1] || {}]);
@@ -3718,6 +3968,7 @@ function netGuestTick(dt) {
   // guest input: commands go to the host (mirrored back to host coordinates); feedback plays here right away
   const _act = act;
   act = function (a, el, team = ME) {
+    if (netGuest() && NET.watch) return; // watchers only watch
     if (netGuest() && team === ME && typeof a === 'string' && !a.startsWith('build:')) {
       if (G.paused || G.mode !== 'run') return;
       netSend({ t: 'act', a });
@@ -3735,11 +3986,13 @@ function netGuestTick(dt) {
   };
   const _tapWorld = tapWorld;
   tapWorld = function (x, y, team = ME) {
+    if (netGuest() && NET.watch) return;
     if (netGuest() && team === ME && !SIDE(ME).tool && !G.paused && G.mode === 'run') netSend({ t: 'tap', x: netR(MAP.WW - x), y: netR(y) });
     return _tapWorld(x, y, team);
   };
   const _placeBuilding = placeBuilding;
   placeBuilding = function (kind, col, row, team = 'me') {
+    if (netGuest() && NET.watch) return false;
     if (!(netGuest() && team === ME)) return _placeBuilding(kind, col, row, team);
     const sd = SIDE(team);
     if (typeof cellOk === 'function' && !cellOk(team, kind, col, row)) return false; // only my own grid / coast slots
@@ -3757,22 +4010,26 @@ function netGuestTick(dt) {
   const _refreshHud = refreshHud;
   refreshHud = function () {
     _refreshHud();
-    if (!G || !G.vs) return;
-    const s = `${netEmoji(NET.name)} ${NET.name}${SIDE(ME).boost ? ' 💪' : ''} 🆚 ${netEmoji(NET.peerName)} ${NET.peerName}${SIDE(otherTeam(ME)).boost ? ' 💪' : ''} · 🎯 Knock down ${NET.peerName.toUpperCase()} HQ!`;
+    if (!G) return;
+    const watch = !!(G.vs && NET.watch);
+    $('#money').style.display = watch ? 'none' : '';
+    $('#swapBtn').style.display = watch ? '' : 'none';
+    if (!G.vs) return;
+    if (watch) { $('#room').style.display = 'none'; $('#enemy').style.display = 'none'; }
+    const L = netSideP('me'), R = netSideP('foe'), bL = SIDE('me').boost ? ' 💪' : '', bR = SIDE('foe').boost ? ' 💪' : '';
+    const vs = `${L.em} ${L.name}${bL} 🆚 ${R.em} ${R.name}${bR}`;
+    const s = watch ? `👀 Watching · ${vs}` : `${vs} · 🎯 Knock down ${R.name.toUpperCase()} HQ!${NET.wnames.length ? ` · 👀 ${NET.wnames.length}` : ''}`;
     const el = $('#goal'); if (el.textContent !== s) el.textContent = s;
   };
+  $('#swapBtn').onclick = netSwapView;
   const spd0 = $('#spdBtn').onclick;
   $('#spdBtn').onclick = () => { if (G && G.vs) { snd('nope'); toast('Same speed for both! ⚖️'); return; } spd0(); };
   const home0 = $('#homeBtn').onclick;
   $('#homeBtn').onclick = () => {
     if (!(G && G.vs)) { home0(); return; }
     snd('tap');
-    if (G.mode === 'over') { showMenu(); return; }
-    NET.myCard = true; netGuestPauseSync();
-    NET.gpCard = false;
-    showCard(`<h2>Leave the game?</h2><p>The battle stops for ${netEsc(NET.peerName)} too.</p>`, [
-      { t: 'Keep playing ▶', cls: 'green', fn: () => { hideOverlay(); NET.myCard = false; netGuestPauseSync(); } },
-      { t: 'Leave 🏠', cls: 'red', fn: showMenu }]);
+    if (G.mode === 'over') { netAskLeave(() => NET.watch ? netWatchEndCard() : netEndCard(NET.lastWin)); return; }
+    netAskLeave(netResume);
   };
   const _showMenu = showMenu;
   showMenu = function () {
@@ -3789,7 +4046,6 @@ function netGuestTick(dt) {
 .netcard h2{font-size:42px}
 .netplay{position:absolute;top:16px;right:20px;background:#8b5cf6;box-shadow:0 7px 0 #6d28d9;padding:8px 16px 8px;gap:0}
 .netplay .em{font-size:40px}.netplay b{font-size:21px}.netplay span{font-size:14px}
-.netnames{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 4px}
 .netbig{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;margin:18px 0 4px}
 .nbtn{font-family:inherit;border:none;border-radius:26px;padding:14px 14px 12px;cursor:pointer;color:#fff;font-size:28px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;background:#8b5cf6;box-shadow:0 7px 0 rgba(0,0,0,.22);min-width:140px}
 .nbtn .em{font-size:66px;line-height:1.1}
@@ -3822,12 +4078,25 @@ function netGuestTick(dt) {
 .nopt.sel{background:#fde68a;box-shadow:0 5px 0 #f59e0b;outline:4px solid #f59e0b}
 .card .netsmall,.netsmall{font-size:17px;color:#64748b}
 .netcd{font-size:200px;font-weight:700;color:#2563eb;line-height:1;text-shadow:0 8px 0 #bfdbfe;margin:4px 0}
+.netbig.three{grid-template-columns:repeat(3,1fr);gap:16px}
+.netbig.three .nbtn{font-size:28px;padding:18px 12px 14px}.netbig.three .nbtn .em{font-size:70px}
+.card.menu{position:relative}
+.pchip{position:absolute;top:16px;left:20px;font-family:inherit;font-size:22px;font-weight:700;border:none;border-radius:18px;padding:9px 16px;cursor:pointer;background:#f1f5f9;color:#1e293b;box-shadow:0 5px 0 #cbd5e1}
+.pchip:active{transform:translateY(3px);box-shadow:0 2px 0 #cbd5e1}
+.pchip.inl{position:static;display:inline-block;margin-left:6px;vertical-align:middle}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0 4px}
+.pbtn.pnew{background:#94a3b8}
+.pname{font-family:inherit;font-size:40px;font-weight:700;text-align:center;width:440px;max-width:100%;padding:10px 16px;border-radius:20px;border:4px solid #cbd5e1;color:#1e3a8a;margin:12px 0 4px;outline:none}
+.pname:focus{border-color:#3b82f6}
+.avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:6px auto 0;max-width:560px}
+.av{font-family:inherit;font-size:44px;line-height:1.25;border:none;border-radius:18px;background:#f1f5f9;box-shadow:0 4px 0 #cbd5e1;cursor:pointer;padding:6px 0}
+.av.sel{background:#fde68a;box-shadow:0 4px 0 #f59e0b;outline:4px solid #f59e0b}
 `;
   document.head.appendChild(css);
 }
-// debug hooks for testing 2-player: TCN.NET, TCN.snapshot(), TCN.host(), TCN.join(code)
-window.TCN = { NET, VS_MISSION, snapshot: () => netSnapshot(true), host: () => netHost(), join: c => netJoin(String(c)), lobby: () => netLobby(),
-  start: () => netStartMatch(), mirror: netMir };
+// debug hooks for testing 2-player: TCN.NET, TCN.snapshot(), TCN.host(), TCN.join(code), TCN.watch(code), TCN.swap()
+window.TCN = { NET, VS_MISSION, snapshot: () => netSnapshot(netFrame(true), netNewS()), host: () => netHost(), join: c => netJoin(String(c)),
+  watch: c => netJoin(String(c), true), swap: () => netSwapView(), lobby: () => netLobby(), start: () => netStartMatch(), mirror: netMir };
 
 // ======================= GOLD MOLE & SECRET SPY =======================
 // GOLD MOLE: a mine that runs dry is not gone for good. A Gold Mole in a hard hat pops out of it and digs for
@@ -4078,6 +4347,31 @@ function megaTip() { // once per game, when a player first has 5 Robots
   G.megaTip = true; toast('🤖×5 = Mega Robot! Tap Combine!');
 }
 
+// ======================= BACK BUTTON =======================
+// The phone's / browser's Back button must not throw a child out of a battle or a 2-player room. The first tap pushes
+// one extra history entry (a tap, so browsers keep it); Back pops it and acts like the card's own ⬅ Back / 🏠 button,
+// which asks first when it matters. At the main menu Back really goes back. Reload / close asks via beforeunload.
+let TRAP = false;
+window.addEventListener('pointerdown', () => {
+  if (TRAP) return;
+  try { history.pushState({ tc2: 1 }, ''); TRAP = true; } catch (e) { /* file:// or blocked */ }
+}, true);
+window.addEventListener('popstate', () => {
+  if (!TRAP) return;
+  TRAP = false;
+  const o = $('#overlay'), open = o.classList.contains('show');
+  if (open && o.querySelector('.askmark')) return; // already asking "Leave?"
+  if (open && o.querySelector('.card.menu')) { history.back(); return; } // main menu: leave the game page
+  const back = open && [...o.querySelectorAll('.cbtn.gray')].pop(); // this card's own ⬅ Back / 🏠
+  if (back) { back.click(); return; }
+  if (G && G.mode === 'run') { $('#homeBtn').onclick(); return; } // in a battle: same as 🏠 (asks first)
+  if (!open || !o.querySelector('#pName')) showMenu();
+});
+window.addEventListener('beforeunload', e => {
+  if (!((G && G.mode === 'run') || NET.tr || NET.watchers.length)) return;
+  e.preventDefault(); e.returnValue = '';
+});
+
 // ======================= LOOP =======================
 let last = 0, hudT = 0;
 function frame(ts) {
@@ -4090,6 +4384,7 @@ function frame(ts) {
 }
 window.addEventListener('resize', resize);
 buildIcons(); resize(); showMenu();
+if (!SAVE.players.length) editPlayer(showMenu, -1, true); // first start on this device: what is your name?
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildIcons);
 requestAnimationFrame(frame);
 

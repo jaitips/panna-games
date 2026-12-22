@@ -35,6 +35,10 @@ play-zone/
 │                                        digs up treasure at a secret X (never steals) and throws banana peels that make attackers slip
 │                                        Big map has a Power Park: 20 extra build spots for Power Plants only (rows above/below the base, beside the HQ)
 │                                        Combine button: 5 Robots merge into 1 Mega Robot (count by 5s, takes 1 room; = 5 Robots in a fight, still weak to Tanks) in big battles + VS; Grumpy Bots never combine
+│                                        Generic (could be sold): no family names in the code. Each device keeps its players (name + face, asked on first start);
+│                                        the current player's name is on their HQ, in mission texts and in VS. Keep new content name-free.
+│                                        Play Together room = 2 players + 1 watcher (👀 Watch a game; sees the guest's view, ⇄ swaps sides, no commands)
+│                                        Leaving always asks first when it stops a battle or leaves someone behind, also via the phone/browser Back button
 ├── shared/                 ← shared assets (icons, thumbnails)
 ├── _headers                ← Cloudflare Pages headers for camera permissions
 ├── CLAUDE.md               ← this file
