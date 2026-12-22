@@ -34,7 +34,10 @@ play-zone/
 │                                        Gold Mole refills an empty mine after 20s; VS Kid boost (+50% gold, stronger HQ) adds a Secret Spy only its owner sees:
 │                                        digs up treasure at a secret X (never steals) and throws banana peels that make attackers slip
 │                                        Big map has a Power Park: 20 extra build spots for Power Plants only (rows above/below the base, beside the HQ)
-│                                        Combine button: 5 Robots merge into 1 Mega Robot (count by 5s, takes 1 room; = 5 Robots in a fight, still weak to Tanks) in big battles + VS; Grumpy Bots never combine
+│                                        Rooms (big battles + VS + Power Up training): each building gives 5 rooms for what it makes (Barracks: Robots + Engineers,
+│                                        Factory: Tanks, Airport: Jets + Drones, Shipyard: ships, Gold Bank: Diggers); badge "3/5" on each Make button
+│                                        Each Power Plant powers 1 Mega (HUD pill 🔋 Megas/Plants). One Combine button: 5 Robots, Tanks or Jets -> Mega Robot/Tank/Jet
+│                                        (takes 1 room; fair trade vs its 5 by fight sim, keeps its kind's weakness); Grumpy Bots never combine
 │                                        Generic (could be sold): no family names in the code. Each device keeps its players (name + face, asked on first start);
 │                                        the current player's name is on their HQ, in mission texts and in VS. Keep new content name-free.
 │                                        Play Together room = 2 players + 1 watcher (👀 Watch a game; sees the guest's view, ⇄ swaps sides, no commands)

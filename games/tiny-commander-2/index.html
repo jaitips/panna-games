@@ -33,6 +33,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
 .btn .lbl{font-size:14px;font-weight:600;color:#334155;line-height:1;pointer-events:none;white-space:nowrap}
 .btn .cost{position:absolute;top:-11px;right:-8px;background:#a16207;color:#fff;font-size:13px;font-weight:600;border-radius:11px;padding:2px 7px;pointer-events:none}
 .btn .q{position:absolute;top:-11px;left:-8px;background:#7c3aed;color:#fff;font-size:14px;font-weight:700;border-radius:11px;padding:1px 7px;pointer-events:none;display:none}
+.btn .q.rm{top:4px;left:4px;background:#0f766e;font-size:12px;padding:0 5px;border-radius:8px;line-height:16px} /* rooms: inside the corner, clear of the next button's price */
+.btn .q.rm.full{background:#64748b}
 .btn .prog{position:absolute;left:8px;right:8px;bottom:5px;height:6px;border-radius:3px;background:#e2e8f0;overflow:hidden;display:none;pointer-events:none}
 .btn .prog i{display:block;height:100%;width:0;background:#22c55e}
 .btn.off{opacity:.5}
@@ -119,7 +121,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
     <div class="pill" id="goal"></div>
     <div class="spacer"></div>
     <div class="pill" id="enemy" title="Grumpy army">👾 0</div>
-    <div class="pill" id="room" title="Army rooms" style="display:none"></div>
+    <div class="pill" id="room" title="Megas / Power Plants" style="display:none"></div>
     <div class="pill" id="money">💰 0</div>
     <button class="hbtn" id="swapBtn" title="Watch from the other side" style="display:none">⇄</button>
     <button class="hbtn" id="spdBtn" title="Speed">⏩</button>
@@ -241,12 +243,14 @@ MAPS.harbor = { WW: 1200, WH: 700, field: { x0: 20, x1: 1180, y0: 125, y1: 568 }
   aiRowOff: 0, myZone: [150, 125, 315, 300], foeZone: [735, 125, 315, 300], valley: [470, 120, 260, 310], waveY: [190, 400],
   sea: { y: 458, top: 494, bot: 568, coast: { me: [230, 380, 530], foe: [970, 820, 670] } } };
 
-// ----- POWER PLANT: army room (teaches counting by 5s) -----
-// In missions with M.room, every helper a player has (Diggers and Engineers too; a drone pack takes UT.drone.pack)
-// needs a room: the command building gives ROOM.base rooms and each finished Power Plant ROOM.per more.
+// ----- ROOMS + POWER PLANTS (teach counting by 5s) -----
+// In missions with M.room, every helper a player has needs a room in the kind of building that makes it. Each finished
+// building gives ROOM.per rooms: Barracks = Robots + Engineers, Factory = Tanks, Airport = Jets + Drones (a drone pack
+// takes UT.drone.pack), Shipyard = Battleships + Subs, Gold Bank = Diggers. A Mega takes 1 room where its kind is made
+// (UT.<mega>.room), so combining 5 frees 4. Power Plants give no rooms: each finished one powers 1 Mega (MEGA section).
 // The enemy brain never uses rooms (it keeps UNIT_CAP), so battles stay as hard as before.
 BT.power = { hp: 60, cost: 80, time: 4, need: null, name: 'Power Plant' };
-const ROOM = { base: 10, per: 5 };
+const ROOM = { per: 5 };
 // POWER PARK (big map): 20 extra build spots that only Power Plants can use, so a rich base can keep growing:
 // a strip above and below the main grid, and spots above and below the HQ. [x, row] for 'me' (a building stands at
 // row + 28, like the main grid); the foe's are mirrored (WW - x). powerZones = the yellow patches drawn under them.
@@ -256,36 +260,52 @@ MAPS.big.powerZones = [[198, 176, 372, 72], [198, 832, 372, 66], [26, 176, 150, 
 BUILD_KINDS.splice(BUILD_KINDS.indexOf('barracks') + 1, 0, 'power');
 Object.assign(KEYS, { g: 'build:power' });
 const roomOn = () => !!(G && G.M.room);
-const roomPlants = team => teamBuildings(team, 'power').length;
-const roomOf = team => Math.min(PLAYER_CAP, ROOM.base + ROOM.per * roomPlants(team));
+const roomKind = type => UT[type] && (UT[type].room || UT[type].from); // the building whose rooms this helper uses
+const roomBuilds = (team, k) => teamBuildings(team, k).length;
+const roomOf = (team, k) => Math.min(PLAYER_CAP, ROOM.per * roomBuilds(team, k));
 const roomNeed = type => UT[type].pack || 1;
-// rooms taken = helpers on the field + helpers waiting in a building's queue
-function roomUsed(team) {
+// rooms taken in kind k = its helpers on the field + its helpers waiting in a building's queue
+function roomUsed(team, k) {
   let n = 0;
-  for (const u of G.units) if (u.team === team && !u.dead) n++;
-  for (const b of G.builds) if (b.team === team && !b.dead) for (const t of b.queue) n += roomNeed(t);
+  for (const u of G.units) if (u.team === team && !u.dead && roomKind(u.type) === k) n++;
+  for (const b of G.builds) if (b.team === team && !b.dead) for (const t of b.queue) if (roomKind(t) === k) n += roomNeed(t);
   return n;
 }
-// "🏰10 + 🔋5 + 🔋5 = 20"
-function roomSum(team) { return `🏰${ROOM.base}${` + 🔋${ROOM.per}`.repeat(roomPlants(team))} = ${roomOf(team)}`; }
+const roomFits = (team, type) => roomUsed(team, roomKind(type)) + roomNeed(type) <= roomOf(team, roomKind(type));
+// "5 + 5 = 10" (one 5 per building)
+function roomSum(team, k) { const n = roomBuilds(team, k); return n ? `${Array(n).fill(ROOM.per).join(' + ')} = ${roomOf(team, k)}` : '0'; }
 // a Make button said no because there is no room left: plain words only (failure must be boring)
 function roomFull(team, type) {
-  const room = roomOf(team), left = Math.max(0, room - roomUsed(team)), need = roomNeed(type);
-  if (room >= PLAYER_CAP) toast('Army is full! 🙂');
-  else if (left > 0 && need > left) { toast(`${UT[type].name} need ${need} rooms. You have ${left}.`); say(`${UT[type].name} need ${need} rooms!`); }
-  else { toast(`Room for ${room}. Build a Power Plant 🔋`); say(`Room for ${room}. Build a Power Plant!`); }
+  const k = roomKind(type), room = roomOf(team, k), left = Math.max(0, room - roomUsed(team, k)), need = roomNeed(type);
+  if (room >= PLAYER_CAP) { toast('Army is full! 🙂'); return; }
+  if (left > 0 && need > left) { toast(`${UT[type].name} need ${need} rooms. You have ${left}.`); say(`${UT[type].name} need ${need} rooms!`); }
+  else { toast(`Room for ${room}. Build another ${BT[k].name} 🏠`); say(`Room for ${room}. Build another ${BT[k].name}!`); }
+  if (team === ME) G.roomWant = k; // glow that building's button (roomHint)
 }
-// a Power Plant finished: show the new sum where it stands and say the new number
+// a building finished: rooms grew (or a Power Plant can power one more Mega). Shows the sum, says the new number.
+// Returns false when this building has nothing to count.
 function roomGrew(b) {
-  const now = roomOf(b.team);
-  text(b.x, b.y - 105, `+${ROOM.per} rooms! ${now - ROOM.per} ➜ ${now}`, '#fde047', 22);
+  const y = b.y - (b.kind === 'refinery' ? 130 : 105); // the Gold Bank's "Free Digger!" sits at 105
+  if (b.kind === 'power') {
+    if (!G.M.allowed.includes('combine')) return false;
+    const n = powerOf(b.team);
+    text(b.x, y, `🔋 +1 Mega! Power for ${n}`, '#fde047', 22);
+    say(n === 1 ? 'Power for 1 Mega!' : `Power for ${n} Megas!`, { force: true });
+    return true;
+  }
+  if (!MAKE_TYPES.some(t => UT[t].from === b.kind)) return false;
+  const now = roomOf(b.team, b.kind);
+  text(b.x, y, `+${ROOM.per} rooms! ${now - ROOM.per} ➜ ${now}`, '#fde047', 22);
   say(`Room for ${now}!`, { force: true });
+  return true;
 }
-// army full and no Power Plant on the way: point at the Power Plant button
+// a Make (or Combine) button said "full": glow the building that makes more room, until one is on the way or it fits again
 function roomHint() {
-  if (!roomOn() || !G.M.allowed.includes('build:power')) return null;
-  if (G.builds.some(b => b.team === ME && !b.dead && b.kind === 'power' && b.built < 1)) return null;
-  return roomUsed(ME) >= roomOf(ME) ? 'build:power' : null;
+  const k = G.roomWant; if (!k || !roomOn()) return null;
+  const busy = G.builds.some(b => b.team === ME && !b.dead && b.kind === k && b.built < 1);
+  const free = k === 'power' ? powerLeft(ME) > 0 : roomUsed(ME, k) < roomOf(ME, k);
+  if (busy || free || !G.M.allowed.includes('build:' + k)) { G.roomWant = null; return null; }
+  return 'build:' + k;
 }
 // Power Plant: a big battery with a face and a glowing bolt (drawn inside drawBuildingSprite's scaled space)
 function drawPowerSprite(c, col, dark, light, fl, t, lx) {
@@ -299,7 +319,8 @@ function drawPowerSprite(c, col, dark, light, fl, t, lx) {
   c.closePath(); c.fill(); c.stroke();
 }
 function roomHtml() {
-  return `<div class="rps"><div><span style="font-size:34px">🏰</span> = 10 rooms</div><div>each ${img('power')} = 5 more rooms</div></div>`;
+  return `<div class="rps"><div>each ${img('barracks')} = 5 ${img('robot')}</div><div>each ${img('factory')} = 5 ${img('tank')}</div>
+    <div>each ${img('power')} = 1 ${img('mega')}</div></div>`;
 }
 
 // ======================= MISSIONS =======================
@@ -480,18 +501,23 @@ MISSIONS.push({ id: 'seabattle', kind: 'battle', name: 'Sea Battle', em: '⚓', 
   for (const id of ['goldrush', 'boss']) { const M = byId(id), intro = M.intro; M.intro = () => intro() + navyTipHtml(); }
 }
 // ----- POWER mission: 'power' training right after 'navy'; every Big Battle uses rooms -----
+// Two ideas, both counting by 5s: each Barracks has room for 5 Robots, and each Power Plant powers 1 Mega Robot.
+const robotRooms = () => `🤖 ${roomUsed('me', 'barracks')}/${roomOf('me', 'barracks')}`;
 MISSIONS.splice(MISSIONS.findIndex(M => M.id === 'navy') + 1, 0,
-  { id: 'power', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Power Up', em: '🔋', sub: 'Room for more', color: '#16a34a', shadow: '#15803d',
-    room: true, allowed: ['build:refinery', 'build:barracks', 'build:power', 'make:harv', 'make:robot', 'flag'], start: 350, trickle: 1, foeHp: 0.8,
-    setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myB('barracks', 1, 3); myArmy('robot', 6); },
+  { id: 'power', tease: 'Next: your first real battle on a BIG map! 🏰', kind: 'train', name: 'Power Up', em: '🔋', sub: 'Rooms and Megas', color: '#16a34a', shadow: '#15803d',
+    room: true, allowed: ['build:refinery', 'build:barracks', 'build:power', 'make:harv', 'make:robot', 'combine', 'flag'], start: 400, trickle: 1, foeHp: 0.8,
+    setup: () => { const r = myB('refinery', 1, 1); myDigger(r); myB('barracks', 1, 3); myArmy('robot', 3); },
     intro: () => `<p>Every helper needs a <b>room</b>! 🛏️</p>
-      <div class="row"><span style="font-size:52px">🏰</span><b style="font-size:26px">= 10 rooms</b><span class="arr">+</span>${img('power')}<b style="font-size:26px">= 5 more rooms</b></div>
-      <p>${netEsc(hqName())} has room for <b>10</b> helpers. Each <b>Power Plant</b> 🔋 gives <b>5</b> more!</p>
-      <div class="row" style="font-size:30px;font-weight:700;color:#0f766e">🏰 + 🔋 + 🔋 = 10 + 5 + 5 = 20</div>`,
+      <div class="row">${img('barracks')}<b style="font-size:26px">= room for 5</b>${img('robot')}</div>
+      <div class="row" style="font-size:30px;font-weight:700;color:#0f766e">🏠 + 🏠 = 5 + 5 = 10</div>
+      <p>A <b>Power Plant</b> 🔋 lets <b>5</b> Robots join into <b>1 Mega Robot</b>!</p>
+      <div class="row">${img('power')}<span class="arr">+</span><b style="font-size:26px">5</b>${img('robot')}<span class="arr">➜</span>${img('mega')}</div>`,
     steps: [
-      { text: 'Make Robots: fill 10 rooms', btn: 'make:robot', check: g => roomUsed('me') >= roomOf('me'), prog: g => `👥 ${roomUsed('me')}/${roomOf('me')}` },
-      { text: 'Full! Build a Power Plant 🔋', btn: 'build:power', check: g => hasBuilt('me', 'power') },
-      { text: 'Make room for 20', btn: 'build:power', check: g => roomOf('me') >= 20, prog: g => roomSum('me') },
+      { text: 'Make Robots: fill the Barracks', btn: 'make:robot', check: g => roomUsed('me', 'barracks') >= 5, prog: robotRooms },
+      { text: 'Full! Build another Barracks 🏠', btn: 'build:barracks', check: g => roomBuilds('me', 'barracks') >= 2 },
+      { text: 'Make Robots: fill 10 rooms', btn: 'make:robot', check: g => roomUsed('me', 'barracks') >= 10, prog: robotRooms },
+      { text: 'Build a Power Plant 🔋', btn: 'build:power', check: g => hasBuilt('me', 'power') },
+      { text: 'Combine 5 Robots into a Mega!', btn: 'combine', check: g => g.units.some(u => u.team === 'me' && u.type === 'mega') },
       { text: 'Stop the Grumpy Bots!', waves: [['robot', 'robot', 'robot', 'robot'], ['robot', 'robot', 'robot', 'robot', 'robot', 'robot']] },
     ] });
 MISSIONS.find(M => M.id === 'navy').tease = 'Next: Power Plants! 🔋';
@@ -663,16 +689,31 @@ function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow, e) {
   if (flash > 0) { col = '#fff'; light = '#fff'; }
   const dir = face || (me ? 1 : -1); s = s || 1;
   c.save(); c.translate(x, y);
-  if (!noShadow) { c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 12 * s, (boss ? 44 : type === 'mega' ? 36 : 22) * s, 6 * s); c.fill(); }
+  if (!noShadow) { c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 12 * s, (boss ? 44 : (UT[type] && UT[type].shadow) || 22) * s, 6 * s); c.fill(); }
   c.scale(dir * s, s);
-  if (type === 'tank') {
+  // a Mega's power core: a glowing yellow dot (pulses), white when hit
+  const core = (x, y, r) => {
+    c.fillStyle = `rgba(254,240,138,${0.35 + Math.sin(t * 6) * 0.25})`; circ(c, x, y, r * 1.8); c.fill();
+    c.fillStyle = flash > 0 ? '#fff' : '#fde047'; circ(c, x, y, r); c.fill();
+  };
+  if (type === 'tank' || type === 'mtank') {
+    const mg = type === 'mtank';
+    if (mg) c.scale(1.5, 1.5);
     c.fillStyle = '#374151'; rr(c, -28, 0, 56, 14, 7); c.fill();
     c.fillStyle = '#9ca3af'; for (let i = 0; i < 4; i++) { circ(c, -18 + i * 12, 7, 4); c.fill(); }
     c.fillStyle = col; rr(c, -24, -14, 48, 18, 7); c.fill();
-    c.fillStyle = dark; rr(c, 4, -25, 26, 7, 3); c.fill();
+    c.fillStyle = dark;
+    if (mg) { rr(c, 4, -30, 30, 6, 3); c.fill(); rr(c, 4, -21, 30, 6, 3); c.fill(); } // 5 tanks in one: two barrels
+    else { rr(c, 4, -25, 26, 7, 3); c.fill(); }
     c.fillStyle = col; circ(c, -2, -20, 13); c.fill();
     eye(c, -7, -22, 4.5, 0.6); eye(c, 3, -22, 4.5, 0.6);
     if (!me) { brow(c, -7, -28, 4, 1); brow(c, 3, -28, 4, -1); }
+    if (mg) { // armour plates on the side, a power core, a V crest
+      c.fillStyle = dark; rr(c, -26, -9, 13, 9, 3); c.fill(); rr(c, 13, -9, 13, 9, 3); c.fill();
+      core(0, -5, 3.6);
+      c.strokeStyle = '#facc15'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-10, -38); c.lineTo(-2, -32); c.lineTo(6, -38); c.stroke();
+    }
   } else if (type === 'robot' || boss || type === 'mega') {
     if (boss) c.scale(1.9, 1.9);
     if (type === 'mega') c.scale(1.7, 1.7);
@@ -687,8 +728,7 @@ function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow, e) {
     if (!me) { brow(c, -5, -44, 4, 1); brow(c, 5, -44, 4, -1); }
     if (type === 'mega') { // 5 robots in one: shoulder pads, a glowing power core, a V crest
       c.fillStyle = dark; rr(c, -21, -31, 10, 12, 4); c.fill(); rr(c, 11, -31, 10, 12, 4); c.fill();
-      c.fillStyle = `rgba(254,240,138,${0.35 + Math.sin(t * 6) * 0.25})`; circ(c, 0, -16, 7.5); c.fill();
-      c.fillStyle = flash > 0 ? '#fff' : '#fde047'; circ(c, 0, -16, 4.2); c.fill();
+      core(0, -16, 4.2);
       c.strokeStyle = '#facc15'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.moveTo(-10, -57); c.lineTo(0, -48); c.lineTo(10, -57); c.stroke();
     }
@@ -708,14 +748,26 @@ function drawUnit(c, type, team, x, y, t, flash, s, face, noShadow, e) {
     c.save(); c.translate(12, -16); c.rotate(Math.sin(t * 8) * 0.5);
     c.fillStyle = '#94a3b8'; rr(c, -2, -14, 4, 16, 2); c.fill(); circ(c, 0, -15, 5); c.fill();
     c.fillStyle = col; circ(c, 0, -16, 2.2); c.fill(); c.restore();
-  } else if (type === 'plane') {
-    c.translate(0, -36 + Math.sin(t * 4) * 3);
+  } else if (type === 'plane' || type === 'mjet') {
+    const mg = type === 'mjet';
+    c.translate(0, -(mg ? UT.mjet.fly : 36) + Math.sin(t * 4) * 3);
+    if (mg) { // 5 jets in one: bigger, a second tail fin and twin side engines behind the body
+      c.scale(1.45, 1.45);
+      c.fillStyle = dark; c.beginPath(); c.moveTo(-20, -1); c.lineTo(-30, -13); c.lineTo(-21, -13); c.lineTo(-12, -3); c.closePath(); c.fill();
+      rr(c, -22, 4, 22, 7, 3.5); c.fill();
+      c.fillStyle = flash > 0 ? '#fff' : '#fb923c'; ell(c, -23, 7.5, 3, 2.5 + Math.abs(Math.sin(t * 30)) * 2); c.fill();
+    }
     c.fillStyle = col; c.beginPath(); c.moveTo(-24, -2); c.lineTo(-32, -18); c.lineTo(-20, -18); c.lineTo(-10, -4); c.closePath(); c.fill();
     ell(c, 0, 0, 28, 11); c.fill();
     c.fillStyle = dark; ell(c, -2, 3, 13, 4.5); c.fill();
     c.fillStyle = light; ell(c, 29, 0, 3, 12 * Math.abs(Math.sin(t * 25)) + 2); c.fill();
     eye(c, 13, -3, 5.5, 0.6);
     if (!me) brow(c, 13, -10, 5, 1);
+    if (mg) { // a power core and a V crest on the back
+      core(-8, -2, 3.4);
+      c.strokeStyle = '#facc15'; c.lineWidth = 2.6; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-2, -15); c.lineTo(4, -10); c.lineTo(10, -15); c.stroke();
+    }
   } else if (type === 'ship' || type === 'sub') drawShipSprite(c, type, team, t, flash, 1);
   c.restore();
 }
@@ -917,6 +969,8 @@ function buildIcons() {
   }
   ICON.boss = makeIcon(c => drawUnit(c, 'boss', 'foe', 50, 78, 0, 0, 0.6, 0, true));
   ICON.mega = makeIcon(c => drawUnit(c, 'mega', 'me', 50, 80, 0, 0, 0.7, 0, true));
+  ICON.mtank = makeIcon(c => drawUnit(c, 'mtank', 'me', 50, 64, 0, 0, 0.88, 0, true));
+  ICON.mjet = makeIcon(c => drawUnit(c, 'mjet', 'me', 50, 86, 0, 0, 0.82, 0, true));
   ICON.eng = makeIcon(c => drawUnit(c, 'eng', 'me', 50, 74, 0, 0, 1.45, 0, true));
   ICON.harv = makeIcon(c => drawTruck(c, 50, 56, 1.6, 1, 50, 'me', 0));
   ICON.tower = makeIcon(c => drawTowerSprite(c, 50, 76, 0.9, 0, 0, 'me'));
@@ -1075,7 +1129,7 @@ function queueUnit(team, type) {
   const src = srcs.reduce((a, b) => (b.queue.length < a.queue.length ? b : a));
   const player = isPlayerTeam(team);
   if (src.queue.length >= (player ? PLAYER_QUEUE_MAX : QUEUE_MAX)) return 'full';
-  if (player && roomOn()) { if (roomUsed(team) + roomNeed(type) > roomOf(team)) return 'room'; }
+  if (player && roomOn()) { if (!roomFits(team, type)) return 'room'; }
   else if (G.units.filter(u => u.team === team).length + G.builds.reduce((s, b) => s + (b.team === team ? b.queue.length : 0), 0) >= (player ? PLAYER_CAP : UNIT_CAP)) return 'full';
   SIDE(team).money -= cost;
   src.queue.push(type);
@@ -1150,7 +1204,7 @@ function updBuilding(b, dt) {
 function onBuilt(b) {
   if (b.team !== 'me' && !G.vs) return;
   snd('built'); text(b.x, b.y - 80, 'Ready! 🎉', '#fff', 22); poof(b.x, b.y - 30, '#93c5fd', 10);
-  if (b.kind === 'power' && roomOn()) roomGrew(b); else say('Construction complete!', { force: true });
+  if (!(roomOn() && roomGrew(b))) say('Construction complete!', { force: true });
   if (b.kind === 'refinery') { spawnUnit(b.team, 'harv', b.x + (b.team === 'me' ? 36 : -36), b.y); text(b.x, b.y - 105, 'Free Digger!', '#fde047', 20); }
 }
 function shoot(b, dt, ox, oy, gun) {
@@ -1170,9 +1224,9 @@ function shoot(b, dt, ox, oy, gun) {
 }
 function tp(e) {
   if (e.ent === 'b') return [e.cx, e.cy];
-  return [e.x, e.y - (isAir(e) ? airY(e) : e.type === 'boss' ? 55 : e.type === 'mega' ? 32 : e.type === 'harv' ? 10 : 18)];
+  return [e.x, e.y - (isAir(e) ? airY(e) : e.type === 'boss' ? 55 : UT[e.type].tpY || (e.type === 'harv' ? 10 : 18))];
 }
-function radius(e) { return e.ent === 'b' ? e.r : e.type === 'boss' ? 24 : e.type === 'mega' ? 20 : 12; }
+function radius(e) { return e.ent === 'b' ? e.r : e.type === 'boss' ? 24 : (UT[e.type] && UT[e.type].r) || 12; }
 function findTarget(u, aggro) {
   if (UT[u.type].raider) return raidTarget(u, aggro);
   let best = null, bs = 1e9;
@@ -1235,18 +1289,19 @@ function updCombat(u, dt) {
   const marching = !S.bombs && (((u.team === 'me' || G.vs) && SIDE(u.team).attackMode) || (aiFoe && u.wave)); // drones always fly full speed
   moveTo(u, ox, oy, marching ? Math.min(S.spd, UT.tank.spd) : S.spd, dt);
 }
-// a Mega Robot is 5 Robots in one, so it has a Robot's strengths and weaknesses (beats Jets and Drones, Tanks beat it)
-const asRobot = type => type === 'mega' ? 'robot' : type;
+// a Mega is 5 of a kind in one, so it has that kind's strengths and weaknesses (a Mega Robot beats Jets, Tanks beat it)
+const baseType = type => (UT[type] && UT[type].mega) || type;
+const isMega = e => !!(e && e.ent === 'u' && UT[e.type] && UT[e.type].mega);
 function attack(u, t) {
   let mult = 1;
-  const ut = asRobot(u.type), tt = asRobot(t.type);
+  const ut = baseType(u.type), tt = baseType(t.type);
   if (t.ent === 'b') mult = VS_BUILD[ut] || 1;
   else if (BEATS[ut] === tt) mult = 2.5;
   else if (NAVY_BEATS[ut] === tt) mult = 2.5;
   else if (BEATS[tt] === ut) mult = 0.5;
   else if (VS_UNIT[ut] && VS_UNIT[ut][tt]) mult = VS_UNIT[ut][tt];
-  const yOff = isAir(u) ? airY(u) : u.type === 'boss' ? 50 : u.type === 'mega' ? 34 : 20;
-  fire(u.x + u.face * 20, u.y - yOff, t, UT[u.type].dmg * mult, u.team === 'me' ? '#2563eb' : '#dc2626', u.type === 'boss' ? 8 : u.type === 'mega' ? 7 : 5, mult, u.team);
+  const S = UT[u.type], yOff = isAir(u) ? airY(u) : u.type === 'boss' ? 50 : S.tpY ? S.tpY + 2 : 20;
+  fire(u.x + u.face * 20, u.y - yOff, t, S.dmg * mult, u.team === 'me' ? '#2563eb' : '#dc2626', u.type === 'boss' ? 8 : S.bulletR || 5, mult, u.team);
 }
 function updHarv(h, dt) {
   const bigMap = MAP.name === 'big';
@@ -1339,7 +1394,7 @@ function separate() {
       const b = us[j]; if (b.dead || b.type === 'harv' || b.type === 'eng' || b.mergeT > 0) continue;
       if (moveLayer(a) !== moveLayer(b)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
-      const min = (a.type === 'boss' || b.type === 'boss') ? 40 : (a.type === 'mega' || b.type === 'mega') ? 34 : isNaval(a) ? 56 : 22;
+      const min = (a.type === 'boss' || b.type === 'boss') ? 40 : (isMega(a) || isMega(b)) ? 34 : isNaval(a) ? 56 : 22;
       if (d >= min) continue;
       const push = (min - d) * 0.5, nx = dx / d, ny = dy / d;
       a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
@@ -1423,7 +1478,7 @@ function aiThink() {
       let type = pick(types);
       if (Math.random() < A.smart) {
         const cnt = { robot: 0, tank: 0, plane: 0 };
-        for (const u of G.units) if (u.team === 'me') { const k = asRobot(u.type); if (cnt[k] !== undefined) cnt[k] += u.type === 'mega' ? MEGA.need : 1; } // a Mega Robot counts as 5
+        for (const u of G.units) if (u.team === 'me') { const k = baseType(u.type); if (cnt[k] !== undefined) cnt[k] += isMega(u) ? MEGA.need : 1; } // a Mega counts as 5
         const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
         if (cnt[top] > 0 && types.includes(BEATEN_BY[top])) type = BEATEN_BY[top];
       }
@@ -1577,7 +1632,7 @@ function aiDroneChoice(type) {
   const A = G.AI;
   if (!A.drones || !hasBuilt('foe', UT.drone.from)) return type;
   let robots = 0, drones = 0;
-  for (const u of G.units) if (u.team === 'me') { if (u.type === 'robot') robots++; else if (u.type === 'mega') robots += MEGA.need; else if (u.type === 'drone') drones++; }
+  for (const u of G.units) if (u.team === 'me') { if (u.type === 'robot') robots++; else if (u.type === 'mega') robots += MEGA.need; else if (u.type === 'drone') drones++; } // a Mega Robot counts as 5
   const smart = Math.random() < A.smart;
   if (smart && drones >= 4 && hasBuilt('foe', UT.robot.from)) return 'robot'; // answer a drone swarm with robots
   let p = A.drones;
@@ -2418,7 +2473,7 @@ function draw(dt) {
       drawUnit(ctx, e.type, e.team, e.x, e.y, e.anim, e.flash, 1, e.face, false, e);
       if (spin) { ctx.restore(); ctx.font = FONT(20); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💫', e.x + Math.sin(t * 7) * 8, e.y - 52); }
       if (e.type === 'eng' && e.fixing) { ctx.font = FONT(18); ctx.textAlign = 'center'; ctx.fillText('🔧', e.x, e.y - 58 + Math.sin(t * 12) * 3); }
-      if (e.hp < e.max) { const [, ty] = tp(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : e.type === 'mega' ? 48 : 30), e.type === 'boss' ? 70 : e.type === 'mega' ? 50 : 32, e.hp / e.max, 4); }
+      if (e.hp < e.max) { const [, ty] = tp(e), mg = isMega(e); hpBar(ctx, e.x, ty - (e.type === 'boss' ? 70 : mg ? UT[e.type].barY : 30), e.type === 'boss' ? 70 : mg ? 50 : 32, e.hp / e.max, 4); }
     }
   }
   drawBeams(ctx, t);
@@ -2472,7 +2527,7 @@ function drawMinimap(t) {
   for (const u of G.units) {
     c.fillStyle = u.team === 'me' ? '#93c5fd' : '#fca5a5';
     if (u.type === 'harv' || u.type === 'eng') c.fillStyle = u.team === 'me' ? '#fde047' : '#d6d3d1';
-    circ(c, x + u.x * sx, y + u.y * sy, u.type === 'boss' || u.type === 'mega' ? 3.5 : 2); c.fill();
+    circ(c, x + u.x * sx, y + u.y * sy, u.type === 'boss' || isMega(u) ? 3.5 : 2); c.fill();
   }
   for (const s of G.spies || []) if (s.team === ME) {
     c.fillStyle = '#a855f7'; circ(c, x + s.x * sx, y + s.y * sy, 3); c.fill();
@@ -2530,7 +2585,7 @@ function buildBar() {
   const ok = a => G.M.allowed.includes(a);
   const builds = BUILD_KINDS.filter(k => ok('build:' + k)).map(k => btnHtml('build:' + k, k, BT[k].name));
   const makes = MAKE_TYPES.filter(t => ok('make:' + t)).flatMap(t => [btnHtml('make:' + t, t, UT[t].name),
-    ...(t === 'robot' && ok('combine') ? [btnHtml('combine', 'mega', 'Combine', 'cmb')] : [])]); // 5 Robots -> Mega Robot
+    ...(t === 'robot' && ok('combine') ? [btnHtml('combine', 'mega', 'Combine', 'cmb')] : [])]); // 5 of a kind -> a Mega
   const solo = (a, icon) => `<button class="btn cmd atk" data-act="${a}"><img src="${ICON[icon]}" alt=""><span class="lbl">Attack!</span></button>`;
   const cmds = [ok('attack') ? `<button class="btn cmd atk" data-act="attack"><span class="big">⚔️</span><span class="lbl">ATTACK!</span></button>` : '',
     ok('drones') ? solo('drones', 'drone') : '', ok('ships') ? solo('ships', 'ship') : '',
@@ -2560,7 +2615,7 @@ function refreshBar() {
       el.classList.toggle('hint', !trayOpen && !!hintAct && inTray(hintAct));
       continue;
     }
-    let off = false, lock = false, cost = '', sel = false, q = 0, prog = -1, lbl = null;
+    let off = false, lock = false, cost = '', sel = false, q = 0, prog = -1, lbl = null, rmFull = null; // rmFull !== null: q is a room badge
     if (a.startsWith('build:')) {
       const k = a.slice(6), bt = BT[k];
       lock = !canBuild(k, ME); cost = '💰' + bt.cost; off = sd.money < bt.cost; sel = sd.tool === k;
@@ -2569,21 +2624,30 @@ function refreshBar() {
       if (pending) prog = pending.built;
     } else if (a.startsWith('make:')) {
       const t = a.slice(5), ut = UT[t];
-      lock = !canMake(t, ME); cost = '💰' + ut.cost; off = sd.money < ut.cost || (roomOn() && roomUsed(ME) + roomNeed(t) > roomOf(ME));
+      lock = !canMake(t, ME); cost = '💰' + ut.cost; off = sd.money < ut.cost || (roomOn() && !roomFits(ME, t));
       lbl = lock ? '🔒 ' + BT[ut.from].name : ut.name;
       for (const b of G.builds) if (b.team === ME && !b.dead) {
         q += b.queue.filter(x => x === t).length;
         if (b.queue[0] === t) prog = Math.max(prog, b.prog / ut.time);
       }
+      if (roomOn() && !lock) { const k = roomKind(t), used = roomUsed(ME, k), of = roomOf(ME, k); q = `${used}/${of}`; rmFull = used >= of; }
     } else if (a === 'attack') sel = sd.attackMode;
     else if (a === 'home') sel = !sd.attackMode && !sd.droneAtk && !sd.shipAtk;
     else if (a === 'drones' || a === 'ships') { sel = !!sd[a === 'drones' ? 'droneAtk' : 'shipAtk']; off = !groupHave(ME, a); }
-    else if (a === 'combine') { const n = combinable(ME).length; cost = `🤖${Math.min(n, MEGA.need)}/${MEGA.need}`; off = n < MEGA.need; }
+    else if (a === 'combine') { // one button for all Megas: its picture shows which 5 it would combine
+      const k = combineShow(ME), n = combinable(ME, k).length;
+      cost = `${Math.min(n, MEGA.need)}/${MEGA.need}`; off = n < MEGA.need || powerLeft(ME) <= 0;
+      if (el._k !== k) { el._k = k; el.querySelector('img').src = ICON[MEGA_OF[k]]; }
+    }
     el.classList.toggle('off', off && !lock); el.classList.toggle('lock', lock); el.classList.toggle('sel', sel);
     el.classList.toggle('hint', a === hintAct || (a === 'combine' && megaGlow()));
     const c = el.querySelector('.cost'); if (c && c.textContent !== cost) c.textContent = cost;
     const l = el.querySelector('.lbl'); if (lbl && l.textContent !== lbl) l.textContent = lbl;
-    const qb = el.querySelector('.q'); if (qb) { qb.style.display = q > 0 ? 'block' : 'none'; qb.textContent = q; }
+    const qb = el.querySelector('.q');
+    if (qb) {
+      qb.style.display = rmFull !== null || q > 0 ? 'block' : 'none'; if (qb.textContent !== String(q)) qb.textContent = q;
+      qb.classList.toggle('rm', rmFull !== null); qb.classList.toggle('full', !!rmFull);
+    }
     const pb = el.querySelector('.prog'); if (pb) { pb.style.display = prog >= 0 ? 'block' : 'none'; if (prog >= 0) pb.firstChild.style.width = Math.round(prog * 100) + '%'; }
   }
 }
@@ -2592,16 +2656,16 @@ function refreshHud() {
   $('#money').textContent = '💰 ' + Math.floor(SIDE(ME).money);
   const army = G.units.filter(u => u.team === otherTeam(ME) && isCombat(u)).length;
   $('#enemy').textContent = '👾 ' + army;
-  const rm = $('#room');
-  rm.style.display = roomOn() ? 'flex' : 'none';
-  if (roomOn()) {
-    const room = roomOf(ME), used = roomUsed(ME), np = roomPlants(ME);
-    const h = `<b>👥 ${used} / ${room}</b><small>🏰${ROOM.base}${np ? ' + ' + (np <= 8 ? '🔋'.repeat(np) : '🔋×' + np) : ''}</small>`;
+  // Megas / Power Plants (1 Power Plant = 1 Mega); shows once there is a Power Plant or a Mega
+  const rm = $('#room'), pw = roomOn() && G.M.allowed.includes('combine') ? powerOf(ME) : 0, megas = pw ? megasOf(ME) : 0;
+  rm.style.display = pw || megas ? 'flex' : 'none';
+  if (pw || megas) {
+    const h = `<b>🔋 ${megas} / ${pw}</b><small>Megas</small>`;
     if (rm._h !== h) { rm._h = h; rm.innerHTML = h; }
-    rm.classList.toggle('full', used >= room);
-    if (rm._g === G && room > rm._room) { rm.classList.remove('pop'); void rm.offsetWidth; rm.classList.add('pop'); }
-    rm._g = G; rm._room = room;
+    rm.classList.toggle('full', megas >= pw);
+    if (rm._g === G && pw > rm._room) { rm.classList.remove('pop'); void rm.offsetWidth; rm.classList.add('pop'); }
   }
+  rm._g = G; rm._room = pw;
   const st = currentStep(), n = G.M.steps.length;
   const prog = st.prog ? st.prog(G) : st.waves ? waveProg(st) : '';
   const goal = G.M.kind === 'battle' ? `${G.M.em} ${G.M.name} · 🎯 ${st.text}`
@@ -2645,9 +2709,11 @@ function act(a, el, team = ME) {
     }
   } else if (a === 'combine') {
     if (!G.M.allowed.includes('combine')) return;
-    if (combinable(team).length < MEGA.need) { no(`Need ${MEGA.need} Robots! 🤖`); return; }
-    if (!netGuest()) startCombine(team); // a 2-player guest only plays the feedback; the host does the combining
-    if (local) { snd('combine'); toast('🤖×5 COMBINE!'); say('Robots, combine!', { force: true, pitch: 1.1 }); }
+    const k = combineKind(team);
+    if (!k) { no(`Need ${MEGA.need} ${UT[combineShow(team)].name}s!`); return; }
+    if (powerLeft(team) <= 0) { if (local) { nope(el); powerFull(team); } return; }
+    if (!netGuest()) startCombine(team, k); // a 2-player guest only plays the feedback; the host does the combining
+    if (local) { snd('combine'); toast(`${MEGA.need} ${UT[k].name}s: COMBINE!`); say(`${UT[k].name}s, combine!`, { force: true, pitch: 1.1 }); }
   } else if (a === 'attack') {
     sd.droneAtk = sd.shipAtk = false;
     const f = attackFlag(team); setFlag(f.x, f.y, true, team);
@@ -2882,7 +2948,7 @@ function editPlayer(back, idx, first) {
 //    guest's view (same effects); with NET.flip false they see it un-mirrored, i.e. from the host's side (⇄ button).
 //    They hear world sounds only (NET.evw), never either player's personal feedback.
 //  * Every new device says 'hello' first ({watch} picks the role); netGreet() on the host lets it in or answers 'full'.
-const NET_V = 3;
+const NET_V = 4;
 const NET_PREFIX = 'tc2-pz-';
 const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const NET_LOCAL = /[?&]net=local\b/.test(location.search);
@@ -4300,32 +4366,70 @@ function drawPeel(c, p) {
   c.restore();
 }
 
-// ======================= MEGA ROBOT =======================
-// 5 Robots COMBINE into 1 Mega Robot (counting by 5s). One tap on "Combine" (next to Robot): the 5 Robots nearest the
-// army flag fly together for MEGA.gather s (glowing, can't be hurt, don't shoot), then a Mega Robot pops out where they
-// met. It is a fair trade, not an upgrade: 5 Robots' HP (5 x 10), a big gun that hits like 5 Robots (5 x 2), and the
-// same strengths and weaknesses as a Robot (asRobot: great vs Jets and Drones, Tanks beat it, weak vs buildings).
-// The gun reloads slower (cd 1.4) because one body keeps ALL its firepower until it falls, while 5 Robots lose guns
-// one by one. Tested: at cd 0.8 two Megas beat 10 Robots with 44 of 100 HP left (far too strong); at 1.4 about 9 left.
+// ======================= MEGAS =======================
+// 5 Robots, 5 Tanks or 5 Jets COMBINE into 1 Mega (counting by 5s). One tap on "Combine" (next to Robot): the 5 of that
+// kind nearest the army flag fly together for MEGA.gather s (glowing, can't be hurt, don't shoot), then the Mega pops out
+// where they met. The button's picture shows which kind it uses: the kind with the most ready (5 or more), ties go
+// Robot, Tank, Jet (combineShow). Each finished Power Plant powers 1 Mega (Megas alive + Megas being made).
+// A Mega is a fair trade, not an upgrade: 5 x the HP, a big gun that hits like 5 (5 x dmg), and its kind's strengths
+// and weaknesses (baseType: a Mega Tank still loses to Jets). The gun reloads 1.75x slower because one body keeps ALL
+// its firepower until it falls, while 5 lose guns one by one. Mega Robot test: at cd 0.8 two Megas beat 10 Robots with
+// 44 of 100 HP left (far too strong); at 1.4 about 9 left. Mega Tank uses the same rule. The Mega Jet reloads only 1.4x
+// slower: fast Jets all reach it at once, so its longer gun buys no free shots (at 1.75 two lost to 10 Jets).
+// Sim 2026-12-22 (open field, 1 Mega vs 5 / 2 vs 10, HP left): Robot 36% / 24%, Tank 35% / 31%, Jet 25% / about even;
+// each still loses to its counter (Mega Robot vs 5 Tanks, Mega Tank vs 5 Jets, Mega Jet vs 5 Robots).
 // Perks: it takes 1 room (combining frees 4) and shoots a bit further.
-// Players only (both sides in 2-player); the Grumpy Bots never combine, but they count it as 5 Robots.
-UT.mega = { hp: 50, spd: 46, dmg: 10, cd: 1.4, rng: 80, name: 'Mega Robot' };
+// Players only (both sides in 2-player); the Grumpy Bots never combine, but they count a Mega as 5.
+// mega: the kind it is made of; room: whose rooms it takes; tpY / r / barY / bulletR: aim point, size, HP bar, bullet
+UT.mega = { hp: 50, spd: 46, dmg: 10, cd: 1.4, rng: 80, name: 'Mega Robot', mega: 'robot', room: 'barracks', tpY: 32, r: 20, barY: 48, bulletR: 7, shadow: 36 };
+UT.mtank = { hp: 110, spd: 36, dmg: 20, cd: 2.3, rng: 100, name: 'Mega Tank', mega: 'tank', room: 'factory', tpY: 28, r: 22, barY: 38, bulletR: 8, shadow: 44 };
+UT.mjet = { hp: 60, spd: 78, dmg: 15, cd: 1.4, rng: 90, name: 'Mega Jet', mega: 'plane', room: 'airfield', air: true, fly: 50, r: 20, barY: 34, bulletR: 7, shadow: 34 };
 const MEGA = { need: 5, gather: 0.8 };
+const MEGA_OF = { robot: 'mega', tank: 'mtank', plane: 'mjet' }, MEGA_KINDS = Object.keys(MEGA_OF);
 ALL.push('combine'); KEYS.m = 'combine';
 Object.assign(SFX, {
   combine: () => tone(260, 0.7, 'sine', 0.08, 3.5),
   mega: () => { tone(140, 0.35, 'square', 0.06, 0.5); [392, 523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.11, 1, 0.12 + i * 0.09)); },
 });
-const combinable = team => G.units.filter(u => u.team === team && u.type === 'robot' && !u.dead && !(u.mergeT > 0));
-// glow the Combine button when 5 Robots are ready and this player has no Mega Robot yet
-const megaGlow = () => combinable(ME).length >= MEGA.need && !G.units.some(u => u.team === ME && u.type === 'mega' && !u.dead);
-function startCombine(team) {
-  const bots = combinable(team); if (bots.length < MEGA.need) return false;
+const combinable = (team, k) => G.units.filter(u => u.team === team && u.type === k && !u.dead && !(u.mergeT > 0));
+// the kind a Combine tap would use (null: no 5 of a kind) / the kind the button shows (closest to 5 when none is ready)
+function combineKind(team) {
+  let best = null, bn = MEGA.need - 1;
+  for (const k of MEGA_KINDS) { const n = combinable(team, k).length; if (n > bn) { best = k; bn = n; } }
+  return best;
+}
+function combineShow(team) {
+  let best = MEGA_KINDS[0], bn = -1;
+  for (const k of MEGA_KINDS) { const n = Math.min(MEGA.need, combinable(team, k).length); if (n > bn) { best = k; bn = n; } }
+  return best;
+}
+// Power: each finished Power Plant powers 1 Mega. Megas being made count (5 combining = 1; the guest can't see _lead).
+const powerOf = team => teamBuildings(team, 'power').length;
+function megasOf(team) {
+  let n = 0, merging = 0;
+  for (const u of G.units) if (u.team === team && !u.dead) { if (isMega(u)) n++; else if (u.mergeT > 0) merging++; }
+  return n + Math.ceil(merging / MEGA.need);
+}
+const powerLeft = team => powerOf(team) - megasOf(team);
+// Combine said no because every Power Plant already powers a Mega: plain words only (failure must be boring)
+function powerFull(team) {
+  const n = powerOf(team);
+  if (!n) { toast('A Mega needs a Power Plant 🔋'); say('Build a Power Plant!'); }
+  else { toast(`${n} Power Plant${n > 1 ? 's' : ''} = ${n} Mega${n > 1 ? 's' : ''}. Build one more 🔋`); say('Build another Power Plant!'); }
+  if (team === ME) G.roomWant = 'power'; // glow the Power Plant button (roomHint)
+}
+// glow the Combine button when 5 of a kind are ready, there is power, and this player has no Mega of that kind yet
+function megaGlow() {
+  const k = combineKind(ME);
+  return !!k && powerLeft(ME) > 0 && !G.units.some(u => u.team === ME && u.type === MEGA_OF[k] && !u.dead);
+}
+function startCombine(team, k) {
+  const bots = combinable(team, k); if (bots.length < MEGA.need || powerLeft(team) <= 0) return false;
   const lead = nearest(SIDE(team).flag, bots), d = u => Math.hypot(u.x - lead.x, u.y - lead.y);
   const group = bots.sort((a, b) => d(a) - d(b)).slice(0, MEGA.need);
   const cx = group.reduce((t, u) => t + u.x, 0) / group.length, cy = group.reduce((t, u) => t + u.y, 0) / group.length;
   const id = G.megaN = (G.megaN || 0) + 1;
-  for (const u of group) Object.assign(u, { mergeT: MEGA.gather, tgt: null, _mx: cx, _my: cy, _mid: id, _lead: u === lead });
+  for (const u of group) Object.assign(u, { mergeT: MEGA.gather, tgt: null, _mx: cx, _my: cy, _mid: id, _lead: u === lead, _mk: MEGA_OF[k] });
   return true;
 }
 function updMerges(dt) {
@@ -4335,16 +4439,18 @@ function updMerges(dt) {
     const k = Math.min(1, dt * 8); u.x += (u._mx - u.x) * k; u.y += (u._my - u.y) * k;
     if (u.mergeT > 0 || !u._lead) continue;
     for (const o of G.units) if (o._mid === u._mid) o.dead = true; // the 5 become one (no pop effects)
-    const m = spawnUnit(u.team, 'mega', u._mx, u._my); m.face = u.face;
-    const [tx, ty] = tp(m);
+    const m = spawnUnit(u.team, u._mk, u._mx, u._my); m.face = u.face;
+    const [tx, ty] = tp(m), name = UT[u._mk].name;
     poof(tx, ty, u.team === 'me' ? '#60a5fa' : '#f87171', 24); poof(tx, ty, '#fde047', 14);
-    text(m.x, m.y - 108, 'MEGA ROBOT!', '#fde047', 34);
-    netWith(u.team, () => { snd('mega'); say('Mega robot, ready!', { force: true, pitch: 0.6, rate: 0.95 }); });
+    text(m.x, m.y - 108, name.toUpperCase() + '!', '#fde047', 34);
+    netWith(u.team, () => { snd('mega'); say(`${name}, ready!`, { force: true, pitch: 0.6, rate: 0.95 }); });
   }
 }
-function megaTip() { // once per game, when a player first has 5 Robots
-  if (!G || G.megaTip || G.mode !== 'run' || !G.M.allowed.includes('combine') || combinable(ME).length < MEGA.need) return;
-  G.megaTip = true; toast('🤖×5 = Mega Robot! Tap Combine!');
+function megaTip() { // once per game, when a player first has 5 of a kind
+  if (!G || G.megaTip || G.mode !== 'run' || !G.M.allowed.includes('combine')) return;
+  const k = combineKind(ME); if (!k) return;
+  G.megaTip = true;
+  toast(powerOf(ME) ? `5 ${UT[k].name}s = ${UT[MEGA_OF[k]].name}! Tap Combine!` : `5 ${UT[k].name}s + 🔋 = ${UT[MEGA_OF[k]].name}! Build a Power Plant`);
 }
 
 // ======================= BACK BUTTON =======================
@@ -4395,6 +4501,7 @@ window.TC = {
   attack: () => act('attack'), home: () => act('home'), act,
   flag: (x, y) => { setFlag(x, y, false); G.flagMoved = true; }, hint: () => currentHint(), step: () => G.goal,
   sim: (sec, step = 1 / 30) => { for (let t = 0; t < sec && G && G.mode === 'run'; t += step) update(step); return G && G.mode; },
+  spawn: (team, type, x, y) => spawnUnit(team, type, x, y), combine: (team, k) => startCombine(team, k),
 };
 // navy debug: TC.cells(team, kind) lists build cells, TC.place(kind, i, team) builds on the i-th cell (coast slots for 'dock')
 Object.assign(window.TC, { cells: buildCells, place: (k, i, team = 'me') => { const c = buildCells(team, k)[i]; return c ? placeBuilding(k, c[0], c[1], team) : false; } });
