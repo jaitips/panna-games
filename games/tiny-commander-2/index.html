@@ -109,6 +109,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:
 .tile .st{font-size:26px;letter-spacing:3px;color:#fde047;-webkit-text-stroke:1px #a16207}
 .tile.locked{filter:grayscale(1);opacity:.6}
 #tray{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);display:none;gap:8px;padding:14px 14px 16px;background:#fff7d6;border:5px solid #f59e0b;border-radius:24px;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+#tray .btn{width:92px}
+#tray .btn .lbl{white-space:normal;max-width:88px;line-height:1}
 #tray.show{display:flex;animation:pop .25s cubic-bezier(.2,1.6,.4,1)}
 .link{font-family:inherit;background:none;border:none;color:#94a3b8;font-size:15px;margin-top:14px;cursor:pointer;text-decoration:underline}
 </style>
@@ -259,6 +261,18 @@ MAPS.big.powerPark = [...MAPS.big.pcols.map(x => [x, 210]), ...MAPS.big.pcols.ma
 MAPS.big.powerZones = [[198, 176, 372, 72], [198, 832, 372, 66], [26, 176, 150, 160], [26, 664, 150, 234]];
 BUILD_KINDS.splice(BUILD_KINDS.indexOf('barracks') + 1, 0, 'power');
 Object.assign(KEYS, { g: 'build:power' });
+// ----- MEGA CANNONS: strong defences, players only (the Grumpy Bots never build them). Both need a Power Plant to exist. -----
+// Mega Cannon: slow, huge cannonballs that do 6x to Megas (3x to the Boss) but little to small helpers, so it stops a
+// Mega and a crowd of small helpers beats it. It always aims at the biggest thing first (first).
+// Mega Sea Cannon: about 2.5 Sea Cannons in one beach spot, with longer range. Ships only.
+BT.mcannon = { hp: 160, cost: 300, time: 8, need: 'power', name: 'Mega Cannon' };
+BT.mcoast = { hp: 250, cost: 280, time: 8, need: 'power', name: 'Mega Sea Cannon' };
+const MCANNON_GUN = { rng: 250, dmg: 5, cd: 2.4, r: 12, vs: u => isMega(u) ? 6 : u.type === 'boss' ? 3 : 1, first: u => isMega(u) || u.type === 'boss' };
+const MCOAST_GUN = { rng: 390, dmg: 28, cd: 2.2, r: 11, only: u => isNaval(u) };
+BUILD_KINDS.splice(BUILD_KINDS.indexOf('tower') + 1, 0, 'mcannon');
+BUILD_KINDS.push('mcoast');
+Object.assign(KEYS, { n: 'build:mcannon', v: 'build:mcoast' });
+const isCoastGun = k => k === 'coast' || k === 'mcoast';
 const roomOn = () => !!(G && G.M.room);
 const roomKind = type => UT[type] && (UT[type].room || UT[type].from); // the building whose rooms this helper uses
 const roomBuilds = (team, k) => teamBuildings(team, k).length;
@@ -1200,6 +1214,8 @@ function updBuilding(b, dt) {
   if (b.kind === 'hq') shoot(b, dt, b.x + 29, b.y - 92, HQ_GUN);
   if (b.kind === 'fort') shoot(b, dt, b.x - 29, b.y - 92, HQ_GUN);
   if (b.kind === 'coast') shoot(b, dt, b.x, b.y - 40, COAST_GUN);
+  if (b.kind === 'mcannon') shoot(b, dt, b.x, b.y - 50, MCANNON_GUN);
+  if (b.kind === 'mcoast') shoot(b, dt, b.x, b.y - 48, MCOAST_GUN);
 }
 function onBuilt(b) {
   if (b.team !== 'me' && !G.vs) return;
@@ -1209,17 +1225,18 @@ function onBuilt(b) {
 }
 function shoot(b, dt, ox, oy, gun) {
   b.cd -= dt; if (b.cd > 0) return;
-  let best = null, bd = gun.rng;
+  let best = null, bs = 1e9;
   for (const u of G.units) {
     if (u.team === b.team || u.dead) continue;
     if (gun.only && !gun.only(u)) continue;
     const d = Math.hypot(u.x - ox, u.y - 20 - oy);
-    if (d < bd) { bd = d; best = u; }
+    const s = d - (gun.first && gun.first(u) ? 1000 : 0);
+    if (d < gun.rng && s < bs) { bs = s; best = u; }
   }
   if (!best) return;
-  const [tx, ty] = tp(best);
+  const [tx, ty] = tp(best), mult = gun.vs ? gun.vs(best) : 1;
   b.ang = Math.atan2(ty - oy, tx - ox);
-  fire(ox + Math.cos(b.ang) * 18, oy + Math.sin(b.ang) * 18, best, gun.dmg, b.team === 'me' ? '#facc15' : '#fb7185', 6, 1, b.team);
+  fire(ox + Math.cos(b.ang) * 18, oy + Math.sin(b.ang) * 18, best, gun.dmg * mult, b.team === 'me' ? '#facc15' : '#fb7185', gun.r || 6, mult, b.team);
   b.cd = gun.cd;
 }
 function tp(e) {
@@ -1295,7 +1312,7 @@ const isMega = e => !!(e && e.ent === 'u' && UT[e.type] && UT[e.type].mega);
 function attack(u, t) {
   let mult = 1;
   const ut = baseType(u.type), tt = baseType(t.type);
-  if (t.ent === 'b') mult = VS_BUILD[ut] || 1;
+  if (t.ent === 'b') mult = VS_BUILD[u.type] || VS_BUILD[ut] || 1; // a Mega can have its own (mtank)
   else if (BEATS[ut] === tt) mult = 2.5;
   else if (NAVY_BEATS[ut] === tt) mult = 2.5;
   else if (BEATS[tt] === ut) mult = 0.5;
@@ -1945,7 +1962,7 @@ function clampUnit(u) {
 // Build cells for a building kind, as [x, row] (the building stands at row + 28):
 // Shipyards only in the coast slots, Sea Cannons in the coast slots or the bottom grid row, everything else on the grid.
 function buildCells(team, kind) {
-  if (kind === 'dock' || kind === 'coast') {
+  if (kind === 'dock' || isCoastGun(kind)) {
     if (!MAP.sea) return [];
     const coast = MAP.sea.coast[team].map(x => [x, coastY() - 28]);
     return kind === 'dock' ? coast : [...coast, ...COLS(team).map(x => [x, MAP.rows[MAP.rows.length - 1]])];
@@ -1958,7 +1975,7 @@ function buildCells(team, kind) {
 function cellOk(team, kind, col, row) { return buildCells(team, kind).some(([x, r]) => x === col && r === row); }
 // picking a Shipyard / Sea Cannon on the big map scrolls down so its beach spots are on screen
 function navyLook(team, kind) {
-  if (MAP.name !== 'big' || (kind !== 'dock' && kind !== 'coast')) return;
+  if (MAP.name !== 'big' || (kind !== 'dock' && !isCoastGun(kind))) return;
   const cells = buildCells(team, kind);
   if (!cells.length || cells.every(([x, r]) => inView(x, r + 8, -30))) return;
   const xs = cells.map(c => c[0]), ys = cells.map(c => c[1] + 8);
@@ -2100,7 +2117,7 @@ function waterSplash(x, y, big) {
 function dullPuff(x, y) { for (let i = 0; i < 4; i++) G.fx.push({ x: x + (Math.random() - 0.5) * 16, y, vx: (Math.random() - 0.5) * 20, vy: -18, life: 0.5, max: 0.5, col: '#9ca3af', r: 5, g: 0 }); }
 // ships sink, navy buildings blow up. Our own losses stay quiet and grey ("failure must be boring").
 function navyKill(t) {
-  const unit = t.ent === 'u' && isNaval(t), bld = t.ent === 'b' && (t.kind === 'dock' || t.kind === 'coast');
+  const unit = t.ent === 'u' && isNaval(t), bld = t.ent === 'b' && (t.kind === 'dock' || isCoastGun(t.kind));
   if (!unit && !bld) return false;
   const [tx, ty] = tp(t), mine = t.team === ME;
   if (unit) {
@@ -2233,7 +2250,7 @@ function drawSeaFx(dt) {
     c.beginPath(); c.arc(x, w.y, w.r, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
   }
   const tool = G && SIDE(ME).tool;
-  if (tool === 'dock' || tool === 'coast') { // blue pads under the free beach spots so the white "+" shows on the sand
+  if (tool === 'dock' || isCoastGun(tool)) { // blue pads under the free beach spots so the white "+" shows on the sand
     c.fillStyle = 'rgba(14,165,233,.4)';
     for (const x of S.coast[ME]) if (!cellBusy(ME, x, coastY())) { rr(c, x - 34, coastY() - 54, 68, 68, 16); c.fill(); }
   }
@@ -2356,6 +2373,30 @@ function drawCoastSprite(c, x, y, s, flash, ang, team) {
   c.fillStyle = 'rgba(255,255,255,.35)'; circ(c, -4, -45, 3); c.fill();
   c.restore();
 }
+// Mega Cannon (stone base, gold star) and Mega Sea Cannon (sandbags, two barrels). cd: the gun's reload timer (kick back)
+function drawMegaCannon(c, kind, x, y, s, flash, ang, team, cd) {
+  const { col, dark, light } = teamCols(team, flash > 0), fl = flash > 0, me = team === 'me', sea = kind === 'mcoast';
+  const kick = 9 * clamp(((cd || 0) - (sea ? MCOAST_GUN : MCANNON_GUN).cd + 0.3) / 0.3, 0, 1);
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, 0, 5, 38, 9); c.fill();
+  c.fillStyle = fl ? '#fff' : sea ? '#94a3b8' : '#cbd5e1'; rr(c, -31, -38, 62, 42, 11); c.fill();
+  c.strokeStyle = fl ? '#fff' : '#64748b'; c.lineWidth = 3; c.stroke();
+  if (sea) { c.fillStyle = fl ? '#fff' : '#d4a373'; for (let i = 0; i < 6; i++) { ell(c, -30 + i * 12, 1, 8, 6); c.fill(); } }
+  c.fillStyle = col; rr(c, -35, -44, 70, 13, 6); c.fill(); c.strokeStyle = dark; c.lineWidth = 2; c.stroke();
+  eye(c, -12, -20, 7, me ? 0.5 : -0.5); eye(c, 12, -20, 7, me ? 0.5 : -0.5);
+  if (!me) { brow(c, -12, -29, 5, 1); brow(c, 12, -29, 5, -1); }
+  c.save(); c.translate(0, -52); c.rotate(ang || 0);
+  for (const yy of sea ? [-8, 8] : [0]) {
+    const h = sea ? 11 : 21;
+    c.fillStyle = fl ? '#fff' : '#1e293b'; rr(c, -8 - kick, yy - h / 2, 48, h, 5); c.fill();
+    c.fillStyle = fl ? '#fff' : '#facc15'; rr(c, 34 - kick, yy - h / 2 - 2, 9, h + 4, 4); c.fill();
+  }
+  c.restore();
+  c.fillStyle = col; circ(c, 0, -52, 16); c.fill(); c.strokeStyle = dark; c.lineWidth = 3; c.stroke();
+  c.fillStyle = light; circ(c, -5, -58, 4); c.fill();
+  c.fillStyle = fl ? '#fff' : '#fde047'; starShape(c, 0, -52, 9);
+  c.restore();
+}
 function drawNavyBullet(c, b) {
   if (b.shell) {
     c.fillStyle = 'rgba(0,0,0,.15)'; ell(c, b.x, b.gy, 5, 2); c.fill();
@@ -2377,6 +2418,7 @@ function buildNavyIcons() {
   }
   ICON.dock = makeIcon(c => drawBuildingSprite(c, 'dock', 'me', 46, 58, 0.57, 0, 0));
   ICON.coast = makeIcon(c => drawCoastSprite(c, 48, 74, 1.05, 0, -0.45, 'me'));
+  for (const k of ['mcannon', 'mcoast']) ICON[k] = makeIcon(c => drawMegaCannon(c, k, 44, 76, 0.92, 0, -0.35, 'me', 0));
   ICON.barracksF = makeIcon(c => drawBuildingSprite(c, 'barracks', 'foe', 50, 72, 0.95, 0, 0));
 }
 // "who beats who" at sea, for mission intros
@@ -2562,6 +2604,7 @@ function drawBuilding(c, b, t) {
   if (b.kind === 'tower') drawTowerSprite(c, b.x, b.y, 0.9, b.flash, b.ang, b.team);
   else if (b.kind === 'laser') drawLaserSprite(c, b.x, b.y, LASER_S, b.flash, b.ang, b.team, b, t);
   else if (b.kind === 'coast') drawCoastSprite(c, b.x, b.y, 1, b.flash, b.ang, b.team);
+  else if (b.kind === 'mcannon' || b.kind === 'mcoast') drawMegaCannon(c, b.kind, b.x, b.y, 1, b.flash, b.ang, b.team, b.cd);
   else drawBuildingSprite(c, b.kind, b.team, b.x, b.y, 1, b.flash, t);
   c.restore();
   if (b.built < 1) {
@@ -2948,7 +2991,7 @@ function editPlayer(back, idx, first) {
 //    guest's view (same effects); with NET.flip false they see it un-mirrored, i.e. from the host's side (⇄ button).
 //    They hear world sounds only (NET.evw), never either player's personal feedback.
 //  * Every new device says 'hello' first ({watch} picks the role); netGreet() on the host lets it in or answers 'full'.
-const NET_V = 4;
+const NET_V = 5; // raise when a new building or unit is added (an old copy of the game can't draw it)
 const NET_PREFIX = 'tc2-pz-';
 const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const NET_LOCAL = /[?&]net=local\b/.test(location.search);
@@ -4372,18 +4415,19 @@ function drawPeel(c, p) {
 // where they met. The button's picture shows which kind it uses: the kind with the most ready (5 or more), ties go
 // Robot, Tank, Jet (combineShow). Each finished Power Plant powers 1 Mega (Megas alive + Megas being made).
 // A Mega is a fair trade, not an upgrade: 5 x the HP, a big gun that hits like 5 (5 x dmg), and its kind's strengths
-// and weaknesses (baseType: a Mega Tank still loses to Jets). The gun reloads 1.75x slower because one body keeps ALL
-// its firepower until it falls, while 5 lose guns one by one. Mega Robot test: at cd 0.8 two Megas beat 10 Robots with
-// 44 of 100 HP left (far too strong); at 1.4 about 9 left. Mega Tank uses the same rule. The Mega Jet reloads only 1.4x
-// slower: fast Jets all reach it at once, so its longer gun buys no free shots (at 1.75 two lost to 10 Jets).
-// Sim 2026-12-22 (open field, 1 Mega vs 5 / 2 vs 10, HP left): Robot 36% / 24%, Tank 35% / 31%, Jet 25% / about even;
-// each still loses to its counter (Mega Robot vs 5 Tanks, Mega Tank vs 5 Jets, Mega Jet vs 5 Robots).
+// and weaknesses (baseType: a Mega Tank still loses to Jets). The gun reloads slower because one body keeps ALL its
+// firepower until it falls, while 5 lose guns one by one. Slowed down on 2026-12-23 (families found them too strong):
+// all walk/fly 30% slower and reload slower. Reload matters far more than speed. Mega Tank dmg must stay 22 or more:
+// a Tank has 22 HP, so at 20 it needed 2 shots per Tank and lost to its own 5 Tanks.
+// Sim 2026-12-23 (open field, equal HP rules, 1 Mega vs its 5, HP left): Robot 16%, Tank 9%, Jet 12%. In 2 vs 10 only the
+// Mega Robots win. Each still loses to its counter (Mega Robot vs 5 Tanks, Mega Tank vs 5 Jets, Mega Jet vs 5 Robots).
 // Perks: it takes 1 room (combining frees 4) and shoots a bit further.
 // Players only (both sides in 2-player); the Grumpy Bots never combine, but they count a Mega as 5.
 // mega: the kind it is made of; room: whose rooms it takes; tpY / r / barY / bulletR: aim point, size, HP bar, bullet
-UT.mega = { hp: 50, spd: 46, dmg: 10, cd: 1.4, rng: 80, name: 'Mega Robot', mega: 'robot', room: 'barracks', tpY: 32, r: 20, barY: 48, bulletR: 7, shadow: 36 };
-UT.mtank = { hp: 110, spd: 36, dmg: 20, cd: 2.3, rng: 100, name: 'Mega Tank', mega: 'tank', room: 'factory', tpY: 28, r: 22, barY: 38, bulletR: 8, shadow: 44 };
-UT.mjet = { hp: 60, spd: 78, dmg: 15, cd: 1.4, rng: 90, name: 'Mega Jet', mega: 'plane', room: 'airfield', air: true, fly: 50, r: 20, barY: 34, bulletR: 7, shadow: 34 };
+UT.mega = { hp: 50, spd: 32, dmg: 10, cd: 1.65, rng: 80, name: 'Mega Robot', mega: 'robot', room: 'barracks', tpY: 32, r: 20, barY: 48, bulletR: 7, shadow: 36 };
+UT.mtank = { hp: 110, spd: 26, dmg: 22, cd: 3.2, rng: 100, name: 'Mega Tank', mega: 'tank', room: 'factory', tpY: 28, r: 22, barY: 38, bulletR: 8, shadow: 44 };
+UT.mjet = { hp: 60, spd: 55, dmg: 15, cd: 1.55, rng: 90, name: 'Mega Jet', mega: 'plane', room: 'airfield', air: true, fly: 50, r: 20, barY: 34, bulletR: 7, shadow: 34 };
+VS_BUILD.mtank = 1.4; // a Tower must take 3 hits, not 2
 const MEGA = { need: 5, gather: 0.8 };
 const MEGA_OF = { robot: 'mega', tank: 'mtank', plane: 'mjet' }, MEGA_KINDS = Object.keys(MEGA_OF);
 ALL.push('combine'); KEYS.m = 'combine';
@@ -4453,6 +4497,15 @@ function megaTip() { // once per game, when a player first has 5 of a kind
   toast(powerOf(ME) ? `5 ${UT[k].name}s = ${UT[MEGA_OF[k]].name}! Tap Combine!` : `5 ${UT[k].name}s + 🔋 = ${UT[MEGA_OF[k]].name}! Build a Power Plant`);
 }
 
+// once per game: the other player has a Mega and this player has no Mega Cannon. Says what stops it.
+function megaWarn() {
+  if (!G || G.megaWarned || NET.watch || G.mode !== 'run' || !G.M.allowed.includes('build:mcannon')) return;
+  if (!G.units.some(u => u.team !== ME && !u.dead && isMega(u))) return;
+  G.megaWarned = true;
+  if (G.builds.some(b => b.team === ME && !b.dead && b.kind === 'mcannon')) return;
+  toast('They have a Mega! Build a Mega Cannon'); say('They have a Mega! Build a Mega Cannon!', { force: true });
+}
+
 // ======================= BACK BUTTON =======================
 // The phone's / browser's Back button must not throw a child out of a battle or a 2-player room. The first tap pushes
 // one extra history entry (a tap, so browsers keep it); Back pops it and acts like the card's own ⬅ Back / 🏠 button,
@@ -4485,7 +4538,7 @@ function frame(ts) {
   if (G && !G.paused) for (let i = 0; i < G.speed; i++) update(dt);
   draw(dt);
   hudT += dt;
-  if (hudT > 0.1 && G) { hudT = 0; refreshHud(); refreshBar(); megaTip(); }
+  if (hudT > 0.1 && G) { hudT = 0; refreshHud(); refreshBar(); megaTip(); megaWarn(); }
   requestAnimationFrame(frame);
 }
 window.addEventListener('resize', resize);

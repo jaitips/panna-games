@@ -38,6 +38,8 @@ play-zone/
 │                                        Factory: Tanks, Airport: Jets + Drones, Shipyard: ships, Gold Bank: Diggers); badge "3/5" on each Make button
 │                                        Each Power Plant powers 1 Mega (HUD pill 🔋 Megas/Plants). One Combine button: 5 Robots, Tanks or Jets -> Mega Robot/Tank/Jet
 │                                        (takes 1 room; fair trade vs its 5 by fight sim, keeps its kind's weakness); Grumpy Bots never combine
+│                                        Mega Cannon stops Megas (6x damage, aims at them first; small helpers in a crowd beat it), Mega Sea Cannon = ~2.5 Sea Cannons
+│                                        in one beach spot, ships only. Both need a Power Plant to be built but don't use its power; Grumpy Bots never build them
 │                                        Generic (could be sold): no family names in the code. Each device keeps its players (name + face, asked on first start);
 │                                        the current player's name is on their HQ, in mission texts and in VS. Keep new content name-free.
 │                                        Play Together room = 2 players + 1 watcher (👀 Watch a game; sees the guest's view, ⇄ swaps sides, no commands)
