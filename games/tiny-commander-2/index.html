@@ -272,6 +272,16 @@ const MCOAST_GUN = { rng: 390, dmg: 28, cd: 2.2, r: 11, only: u => isNaval(u) };
 BUILD_KINDS.splice(BUILD_KINDS.indexOf('tower') + 1, 0, 'mcannon');
 BUILD_KINDS.push('mcoast');
 Object.assign(KEYS, { n: 'build:mcannon', v: 'build:mcoast' });
+// Limit: 1 Mega Cannon per finished Power Plant (ones being built count). Counted apart from Megas, so each Power Plant
+// allows 1 Mega AND 1 Mega Cannon. Losing a Power Plant never removes a cannon. Mega Sea Cannons are not limited.
+const cannonsOf = team => G.builds.filter(b => b.team === team && !b.dead && b.kind === 'mcannon').length;
+const cannonLeft = team => powerOf(team) - cannonsOf(team);
+const overLimit = (kind, team) => kind === 'mcannon' && cannonLeft(team) <= 0;
+function cannonFull(team) { // plain words only (failure must be boring)
+  const n = powerOf(team), s = n > 1 ? 's' : '';
+  toast(`${n} Power Plant${s} = ${n} Mega Cannon${s}. Build one more 🔋`); say('Build another Power Plant!');
+  if (team === ME) G.roomWant = 'mcannon'; // glow the Power Plant button (roomHint)
+}
 const isCoastGun = k => k === 'coast' || k === 'mcoast';
 const roomOn = () => !!(G && G.M.room);
 const roomKind = type => UT[type] && (UT[type].room || UT[type].from); // the building whose rooms this helper uses
@@ -315,9 +325,9 @@ function roomGrew(b) {
 }
 // a Make (or Combine) button said "full": glow the building that makes more room, until one is on the way or it fits again
 function roomHint() {
-  const k = G.roomWant; if (!k || !roomOn()) return null;
+  const want = G.roomWant, k = want === 'mcannon' ? 'power' : want; if (!k || !roomOn()) return null;
   const busy = G.builds.some(b => b.team === ME && !b.dead && b.kind === k && b.built < 1);
-  const free = k === 'power' ? powerLeft(ME) > 0 : roomUsed(ME, k) < roomOf(ME, k);
+  const free = want === 'mcannon' ? cannonLeft(ME) > 0 : k === 'power' ? powerLeft(ME) > 0 : roomUsed(ME, k) < roomOf(ME, k);
   if (busy || free || !G.M.allowed.includes('build:' + k)) { G.roomWant = null; return null; }
   return 'build:' + k;
 }
@@ -1125,7 +1135,7 @@ function placeBuilding(kind, col, row, team = 'me') {
   const x = col, y = row + 28, sd = SIDE(team);
   if (!cellOk(team, kind, col, row)) return false;
   if (cellBusy(team, x, y)) return false;
-  if (!canBuild(kind, team) || sd.money < BT[kind].cost) return false;
+  if (!canBuild(kind, team) || overLimit(kind, team) || sd.money < BT[kind].cost) return false;
   sd.money -= BT[kind].cost;
   const b = addBuilding(team, kind, x, y, false);
   b.hp = b.max * 0.3;
@@ -2661,7 +2671,8 @@ function refreshBar() {
     let off = false, lock = false, cost = '', sel = false, q = 0, prog = -1, lbl = null, rmFull = null; // rmFull !== null: q is a room badge
     if (a.startsWith('build:')) {
       const k = a.slice(6), bt = BT[k];
-      lock = !canBuild(k, ME); cost = '💰' + bt.cost; off = sd.money < bt.cost; sel = sd.tool === k;
+      lock = !canBuild(k, ME); cost = '💰' + bt.cost; off = sd.money < bt.cost || overLimit(k, ME); sel = sd.tool === k;
+      if (k === 'mcannon' && !lock) { q = `${cannonsOf(ME)}/${powerOf(ME)}`; rmFull = overLimit(k, ME); }
       lbl = lock ? '🔒 ' + BT[bt.need].name : bt.name;
       const pending = G.builds.find(b => b.team === ME && !b.dead && b.kind === k && b.built < 1);
       if (pending) prog = pending.built;
@@ -2729,6 +2740,7 @@ function act(a, el, team = ME) {
   if (a.startsWith('build:')) {
     const k = a.slice(6);
     if (!canBuild(k, team)) { no(`First build: ${BT[BT[k].need].name}`); return; }
+    if (overLimit(k, team)) { if (local) { nope(el); cannonFull(team); } return; }
     if (sd.money < BT[k].cost) { no(); if (local) say('Not enough gold!'); return; }
     sd.tool = sd.tool === k ? null : k; if (local) snd('tap');
     const cx = COLS(team)[2];
@@ -2991,7 +3003,7 @@ function editPlayer(back, idx, first) {
 //    guest's view (same effects); with NET.flip false they see it un-mirrored, i.e. from the host's side (⇄ button).
 //    They hear world sounds only (NET.evw), never either player's personal feedback.
 //  * Every new device says 'hello' first ({watch} picks the role); netGreet() on the host lets it in or answers 'full'.
-const NET_V = 5; // raise when a new building or unit is added (an old copy of the game can't draw it)
+const NET_V = 6; // raise when a building, unit or build rule changes (old and new copies must not play together)
 const NET_PREFIX = 'tc2-pz-';
 const NET_PEERJS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 const NET_LOCAL = /[?&]net=local\b/.test(location.search);
