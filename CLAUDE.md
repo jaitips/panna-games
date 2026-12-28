@@ -14,7 +14,7 @@ play-zone/
 ├── games/
 │   ├── dance-party/index.html
 │   ├── shape-draw-party/index.html
-│   ├── angry-birds/index.html        ← uses child's photo as the bird
+│   ├── hamster-fling/index.html      ← spoon catapult vs alarm clocks (matter-js inlined); replaced angry-birds. Original theme: keep it that way
 │   ├── meteor-smasher/index.html
 │   ├── balloon-math/index.html
 │   ├── balloon-pop/index.html
