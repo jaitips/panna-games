@@ -1,4 +1,4 @@
-const CACHE = 'playzone-v6';
+const CACHE = 'playzone-v7';
 const CORE = [
   '/',
   '/index.html',
@@ -11,6 +11,7 @@ const CORE = [
   '/games/meccha-chameleon/icon-512.png',
   '/games/meccha-chameleon/apple-touch-icon.png',
   '/games/hamster-fling/index.html',
+  '/games/breakfast-bowl/index.html',
   '/games/balloon-math/index.html',
   '/games/math-monster/index.html',
   '/games/number-line-frog/index.html',

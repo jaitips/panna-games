@@ -15,6 +15,7 @@ play-zone/
 │   ├── dance-party/index.html
 │   ├── shape-draw-party/index.html
 │   ├── hamster-fling/index.html      ← spoon catapult vs alarm clocks (matter-js inlined); replaced angry-birds. Original theme: keep it that way
+│   ├── breakfast-bowl/index.html     ← bowling with fruit vs milk bottles, 2D canvas, no libs; 10 levels + 5-frame match (strike 20, spare 15); 2 players add scores together
 │   ├── meteor-smasher/index.html
 │   ├── balloon-math/index.html
 │   ├── balloon-pop/index.html
