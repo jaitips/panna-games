@@ -16,6 +16,8 @@ play-zone/
 │   ├── shape-draw-party/index.html
 │   ├── hamster-fling/index.html      ← spoon catapult vs alarm clocks (matter-js inlined); replaced angry-birds. Original theme: keep it that way
 │   ├── breakfast-bowl/index.html     ← bowling with fruit vs milk bottles, 2D canvas, no libs; 10 levels + 5-frame match (strike 20, spare 15); 2 players add scores together
+│   ├── gem-mine-dance/index.html     ← rhythm mine-cart ride, MediaPipe Pose or buttons/keys; 8 caves, 5 gems = 1 cart, can't lose (tunnel goes on until the goal);
+│   │                                    original music and characters (inspired by kids' dance shows, never copy one); 2 players = 2 Pose instances on picture halves
 │   ├── meteor-smasher/index.html
 │   ├── balloon-math/index.html
 │   ├── balloon-pop/index.html
