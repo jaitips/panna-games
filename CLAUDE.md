@@ -21,6 +21,8 @@ play-zone/
 │   ├── trick-school/index.html       ← 7 maths tricks for the Satit entrance test (compare, match, order, swap, share, group, leftover), EN/Thai, Easy + Satit levels;
 │   │                                    each trick = 4 quick puzzles (finger helps in the 1st, the 4th is like the test), no Next buttons, few words: keep it short.
 │   │                                    Each trick gives the robot a part (Easy = colour, Satit = gold); mistakes only get a quiet hint. Tests: play(i, round), window.TS
+│   ├── virus-maze/index.html         ← 3D maze chase on a giant toy keyboard, own WebGL2 renderer, touch/mouse/keys (no webcam); 4 levels, batteries, mirrors,
+│   │                                    portals, surprise powers, King Virus boss (own CLAUDE.md inside, with an autopilot self-test)
 │   ├── meteor-smasher/index.html
 │   ├── balloon-math/index.html
 │   ├── balloon-pop/index.html
