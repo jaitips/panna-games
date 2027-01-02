@@ -18,6 +18,9 @@ play-zone/
 │   ├── breakfast-bowl/index.html     ← bowling with fruit vs milk bottles, 2D canvas, no libs; 10 levels + 5-frame match (strike 20, spare 15); 2 players add scores together
 │   ├── gem-mine-dance/index.html     ← rhythm mine-cart ride, MediaPipe Pose or buttons/keys; 8 caves, 5 gems = 1 cart, can't lose (tunnel goes on until the goal);
 │   │                                    original music and characters (inspired by kids' dance shows, never copy one); 2 players = 2 Pose instances on picture halves
+│   ├── trick-school/index.html       ← 7 maths tricks for the Satit entrance test (compare, match, order, swap, share, group, leftover), EN/Thai, Easy + Satit levels;
+│   │                                    each trick = 4 quick puzzles (finger helps in the 1st, the 4th is like the test), no Next buttons, few words: keep it short.
+│   │                                    Each trick gives the robot a part (Easy = colour, Satit = gold); mistakes only get a quiet hint. Tests: play(i, round), window.TS
 │   ├── meteor-smasher/index.html
 │   ├── balloon-math/index.html
 │   ├── balloon-pop/index.html

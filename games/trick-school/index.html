@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Trick School — Play Zone</title>
+<meta name="theme-color" content="#fffaf0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mali:wght@600;700&display=swap">
+<style>
+:root{--ink:#1d2b4f;--blue:#3f6ff0;--yellow:#ffd23f;--yellow-d:#dfa800;--paper:#fffaf0;--sh:#e6dabd;--soft:#6f6247;color-scheme:light}
+*{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Fredoka,Mali,system-ui,sans-serif;font-weight:600;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cv{touch-action:none}
+#fx{pointer-events:none}
+.rnd{width:54px;height:54px;border-radius:50%;background:#fff;font-size:25px;line-height:1;box-shadow:0 4px 0 var(--sh);display:grid;place-items:center;flex:none;color:inherit;text-decoration:none;pointer-events:auto}
+.rnd:active,.pick:active,.big:active,.tile:active{transform:translateY(3px)}
+.rnd.off{opacity:.45}
+
+/* ---- home ---- */
+#home{position:fixed;inset:0;overflow-y:auto;display:grid;grid-template:"top top" auto "hero list" 1fr / minmax(250px,36%) 1fr;gap:10px 22px;padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#top{grid-area:top;display:flex;gap:10px}
+#top .sp{flex:1}
+#oLang{width:auto;padding:0 18px;border-radius:27px;font-size:19px}
+#hero{grid-area:hero;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+h1{font-size:clamp(40px,5.4vw,72px);font-weight:700;line-height:1;color:var(--blue)}
+#sub{font-size:clamp(17px,1.9vw,23px);color:var(--soft);margin-top:6px;text-wrap:balance}
+#pet{width:min(92%,52vh);aspect-ratio:320/400;margin-top:8px}
+#list{grid-area:list;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:900px}
+.seg{display:flex;align-self:center;background:#fff;border-radius:999px;padding:5px;gap:4px;box-shadow:0 4px 0 var(--sh)}
+.seg button{padding:0 22px;min-height:48px;border-radius:999px;font-size:20px}
+.seg button[aria-pressed=true]{background:var(--yellow)}
+#tiles{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.tile{grid-column:span 3;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:clamp(150px,25vh,214px);padding:14px 8px 12px;border-radius:28px;background:#fff;box-shadow:0 6px 0 var(--sh);text-align:center}
+.tile:nth-child(n+5){grid-column:span 4}
+.tile .ic{font-size:clamp(44px,5vw,62px);line-height:1.1}
+.tile b{font-size:clamp(17px,1.7vw,21px);line-height:1.1}
+.tile small{font-size:clamp(14px,1.3vw,16px);color:var(--soft);line-height:1.15}
+.tile .st{font-size:17px;letter-spacing:2px;line-height:1.3}
+.tile .st i,#dStars i{font-style:normal}
+.tile .st i.no,#dStars i.no{filter:grayscale(1);opacity:.25}
+.tile .prt{position:absolute;top:-10px;right:-8px;width:64px;height:64px;padding:10px;border-radius:50%;background:#fff;border:4px solid #f0e6cc}
+.tile .prt.got{background:#d9f8e3;border-color:#55c37c}
+.tile .prt.got::after{content:"✓";position:absolute;right:-7px;bottom:-5px;width:25px;height:25px;border-radius:50%;background:#2fa85a;color:#fff;font-size:16px;line-height:25px}
+.tile.next{background:var(--yellow);box-shadow:0 6px 0 var(--yellow-d)}
+.tile.next small{color:#5d4700}
+.tile.next .prt{border-color:#fff;animation:nudge .8s ease-in-out infinite alternate}
+.tile.next::after{content:"👆";position:absolute;bottom:-26px;right:14%;font-size:46px;animation:nudge .8s ease-in-out infinite alternate;pointer-events:none}
+
+/* ---- playing ---- */
+#hud{position:fixed;inset:0;pointer-events:none;display:grid;gap:9px 10px;grid-template:"home chips dots say" auto "bub bub bub bub" auto ". . . ." 1fr "ch ch ch ch" auto / auto 1fr auto auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#bHome{grid-area:home}#bSay{grid-area:say}
+#dots{grid-area:dots;display:flex;gap:4px;align-items:center;justify-content:center}
+#dots i{font-style:normal;width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 3px 0 var(--sh);display:grid;place-items:center;font-size:20px;line-height:1}
+#dots i.now{outline:4px solid var(--yellow)}
+#dots i.pop{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+#chips{grid-area:chips;display:flex;gap:8px;align-items:center;justify-content:center}
+.chip{display:flex;align-items:center;gap:7px;min-height:44px;padding:3px 15px 3px 9px;border-radius:999px;background:#fff;box-shadow:0 3px 0 var(--sh);font-size:clamp(15px,1.6vw,19px);line-height:1.05;color:var(--soft);transition:background .2s}
+.chip span{font-size:24px;line-height:1}
+.chip.on{background:var(--yellow);color:var(--ink);box-shadow:0 3px 0 var(--yellow-d)}
+#bubble{grid-area:bub;justify-self:center;width:min(100%,880px);height:96px;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border-radius:28px;padding:4px 22px 4px 8px;box-shadow:0 5px 0 var(--sh);pointer-events:auto}
+#av{flex:none;width:100px;height:88px}
+#say{flex:1;font-size:clamp(20px,2.8vw,31px);line-height:1.15;text-wrap:balance}
+html[lang=th] :is(#say,h2,#dSay){line-height:1.34}
+#choices{grid-area:ch;display:flex;justify-content:center;align-items:flex-end;gap:16px;min-height:98px}
+.pick{pointer-events:auto;min-width:min(122px,26vw);height:92px;padding:0 20px;border-radius:28px;background:#fff;box-shadow:0 6px 0 var(--sh);font-size:54px;font-weight:700;line-height:1;color:#1d4fd8;display:flex;align-items:center;justify-content:center;gap:10px;animation:pop .35s cubic-bezier(.2,1.6,.4,1) both}
+.pick small{font-size:25px;color:var(--ink)}
+.pick.ok{background:#c9f7d8;box-shadow:0 6px 0 #7fd69f}
+.pick.no{opacity:.4}
+.pick.look{animation:nudge .6s ease-in-out infinite alternate;background:#fff3c0}
+
+/* ---- finished a trick ---- */
+#done{position:fixed;inset:0;display:grid;place-items:center;padding:14px;overflow-y:auto;background:#fffaf0d9}
+#card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 26px;width:min(100%,820px);background:#fff;border-radius:36px;padding:22px 30px;box-shadow:0 10px 0 var(--sh);animation:pop .4s cubic-bezier(.2,1.5,.4,1) both}
+#dPet{width:min(34vw,300px,56vh);aspect-ratio:320/400}
+#dTxt{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+#dStars{font-size:clamp(38px,5vw,54px);line-height:1;letter-spacing:5px}
+h2{font-size:clamp(27px,3.8vw,42px);line-height:1.08;font-weight:700;text-wrap:balance}
+#dSay{font-size:clamp(18px,2.3vw,25px);line-height:1.25;color:var(--soft);text-wrap:balance}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.big{min-height:64px;padding:0 26px;border-radius:24px;background:var(--yellow);box-shadow:0 6px 0 var(--yellow-d);font-size:clamp(20px,2.6vw,27px);font-weight:700}
+.big.plain{background:#f4ecd8;box-shadow:0 6px 0 var(--sh);padding:0 20px}
+
+/* ---- the robot he builds ---- */
+.bot{display:block;width:100%;height:100%;overflow:visible}
+.bot .gh{fill:none;stroke:#b5a67f;stroke-width:4;stroke-dasharray:9 9;stroke-linecap:round;stroke-linejoin:round;opacity:.3}
+.bot .want .gh{stroke:#e08a00;stroke-width:5;opacity:1;animation:march .8s linear infinite}
+.bot .all{transform-origin:160px 376px;animation:breathe 2.4s ease-in-out infinite}
+.bot .armR{transform-origin:216px 230px;animation:wave 1.7s ease-in-out infinite}
+.bot .armL{transform-origin:104px 230px}
+.bot .flame{transform-origin:160px 296px;animation:flame .16s linear infinite alternate}
+.bot .beat{transform-origin:160px 246px;animation:beat 1.1s ease-in-out infinite}
+.bot .eyes{transform-origin:160px 122px;animation:blink 4.2s infinite}
+.bot .hp{display:none}
+.bot[data-mood=happy] .hp{display:inline}
+.bot[data-mood=happy] .ok{display:none}
+.bot.dance .all{animation:dance .56s ease-in-out infinite}
+.bot.dance .armR{animation:armR .28s ease-in-out infinite alternate}
+.bot.dance .armL{animation:armL .28s ease-in-out infinite alternate}
+.bot .fresh{transform-box:fill-box;transform-origin:center;animation:attach .75s .45s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+@keyframes nudge{to{transform:translateY(-9px)}}
+@keyframes breathe{50%{transform:scale(1.015,.975)}}
+@keyframes wave{50%{transform:rotate(-17deg)}}
+@keyframes flame{to{transform:scaleY(.72)}}
+@keyframes march{to{stroke-dashoffset:-18}}
+@keyframes beat{0%,60%,100%{transform:none}30%{transform:scale(1.2)}}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.08)}}
+@keyframes dance{0%,100%{transform:rotate(-7deg)}25%,75%{transform:translateY(-20px)}50%{transform:rotate(7deg)}}
+@keyframes armR{to{transform:rotate(-34deg)}}
+@keyframes armL{to{transform:rotate(58deg)}}
+@keyframes attach{from{transform:translateY(-240px) rotate(-60deg) scale(1.9);opacity:0}}
+
+@media (max-width:560px),(max-aspect-ratio:9/10){ /* upright: robot on top, tricks below */
+  #home{grid-template:"top" auto "hero" auto "list" auto / 1fr;align-content:start;justify-items:center}
+  #top,#list{width:100%}
+  #pet{width:min(56vw,30vh)}
+}
+@media (max-width:560px),(max-width:760px) and (max-aspect-ratio:9/10){ /* phones, upright */
+  #tiles{grid-template-columns:1fr 1fr;gap:16px 12px}
+  .tile,.tile:nth-child(n+5){grid-column:span 1;min-height:146px}
+  .tile:last-child{grid-column:span 2}
+  #hud{grid-template:"home dots say" auto "bub bub bub" auto "chips chips chips" auto ". . ." 1fr "ch ch ch" auto / auto 1fr auto}
+  .chip{font-size:14px;white-space:nowrap;padding-right:13px;gap:5px}
+  #bubble{height:92px;padding-right:14px}
+  #av{width:76px;height:70px}
+  #card{grid-template-columns:1fr;justify-items:center;padding:18px 16px 22px}
+  #dPet{width:min(52vw,34vh)}
+}
+@media (max-height:520px) and (min-width:561px){ /* phones, sideways */
+  #home{grid-template:"top top" auto "hero list" auto / 34% 1fr}
+  #top{margin-bottom:-64px;z-index:1;pointer-events:none}
+  h1{font-size:32px;margin-left:58px}
+  #sub{font-size:14px;margin:3px 0 0 58px}
+  .seg{align-self:flex-start}
+  .seg button{min-height:44px;font-size:17px;padding:0 16px}
+  #pet{width:min(74%,58vh)}
+  .tile,.tile:nth-child(n+5){min-height:112px;padding:8px 6px}
+  .tile .ic{font-size:34px}
+  .tile .prt{width:46px;height:46px;padding:6px;border-width:3px}
+  #hud{grid-template:"home bub dots say" auto ". . . ." 1fr "ch ch ch ch" auto / auto 1fr auto auto;gap:5px 8px}
+  #chips{display:none}
+  #bubble{height:60px;border-radius:22px}
+  #av{width:58px;height:52px}
+  #say{font-size:clamp(16px,2.3vw,21px)}
+  #dots i{width:28px;height:28px;font-size:15px}
+  #choices{min-height:66px}
+  .pick{height:62px;font-size:38px;min-width:96px;border-radius:20px}
+  #card{padding:12px 22px;gap:4px 20px}
+  #dPet{width:min(30vw,62vh)}
+  #dTxt{gap:7px}
+  .big{min-height:52px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Puzzle"></canvas>
+
+<main id="home">
+  <div id="top">
+    <a class="rnd" href="../../index.html" aria-label="Back to Play Zone">⬅️</a>
+    <span class="sp"></span>
+    <button class="rnd" id="oLang"></button>
+    <button class="rnd" id="oVoice" aria-label="Read aloud">🗣️</button>
+    <button class="rnd" id="oSound" aria-label="Sound">🔊</button>
+  </div>
+  <section id="hero"><h1>Trick School</h1><p id="sub"></p><button id="pet" aria-label="Your robot"></button></section>
+  <section id="list">
+    <div class="seg" id="mode"><button data-m="easy"></button><button data-m="satit"></button></div>
+    <div id="tiles"></div>
+  </section>
+</main>
+
+<section id="hud" hidden>
+  <button class="rnd" id="bHome" aria-label="Home">🏠</button>
+  <div id="chips"></div>
+  <div id="dots"></div>
+  <button class="rnd" id="bSay" aria-label="Say it again">🔊</button>
+  <button id="bubble" aria-live="polite"><span id="av"></span><span id="say"></span></button>
+  <div id="choices"></div>
+</section>
+
+<section id="done" hidden>
+  <div id="card">
+    <button id="dPet" aria-label="Your robot"></button>
+    <div id="dTxt">
+      <div id="dStars"></div><h2 id="dTitle"></h2><p id="dSay"></p>
+      <div class="row"><button class="big plain" id="dHome" aria-label="Home">🏠</button><button class="big plain" id="dAgain" aria-label="Play again">↺</button><button class="big" id="dNext"></button></div>
+    </div>
+  </div>
+</section>
+<canvas id="fx"></canvas>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d'), fx = $('#fx'), fc = fx.getContext('2d');
+const homeEl = $('#home'), hudEl = $('#hud'), doneEl = $('#done'), chEl = $('#choices'), chipEl = $('#chips'), sayEl = $('#say');
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ========== saved on this device ========== */
+const KEY = 'trickschool.v1';
+const SV = { lang: 'en', mode: 'easy', sound: true, voice: true, done: { easy: {}, satit: {} } };
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (s && typeof s === 'object') {
+    if (s.lang === 'th') SV.lang = 'th';
+    if (s.mode === 'satit') SV.mode = 'satit';
+    SV.sound = s.sound !== false; SV.voice = s.voice !== false;
+    for (const m of ['easy', 'satit']) Object.assign(SV.done[m], s.done && s.done[m]);
+  }
+} catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(SV)) } catch (e) {} };
+const sat = () => SV.mode === 'satit';
+
+/* ========== words ========== */
+const L = (en, th) => ({ en, th });
+const tr = x => x[SV.lang];
+const t = (en, th) => SV.lang === 'th' ? th : en;
+const NAMES = { // emoji: [one, many, Thai, Thai counting word]
+  '🍎': ['apple', 'apples', 'แอปเปิล', 'ลูก'], '🍊': ['orange', 'oranges', 'ส้ม', 'ลูก'], '🍓': ['strawberry', 'strawberries', 'สตรอว์เบอร์รี', 'ลูก'], '⚽': ['ball', 'balls', 'ลูกบอล', 'ลูก'],
+  '🚗': ['car', 'cars', 'รถ', 'คัน'], '🧸': ['teddy', 'teddies', 'ตุ๊กตาหมี', 'ตัว'], '🐸': ['frog', 'frogs', 'กบ', 'ตัว'], '🍉': ['melon', 'melons', 'แตงโม', 'ลูก'], '🎃': ['pumpkin', 'pumpkins', 'ฟักทอง', 'ลูก'],
+  '🍍': ['pineapple', 'pineapples', 'สับปะรด', 'ลูก'], '🐘': ['elephant', 'elephants', 'ช้าง', 'ตัว'], '🍪': ['cookie', 'cookies', 'คุกกี้', 'ชิ้น'], '🍩': ['donut', 'donuts', 'โดนัท', 'ชิ้น'], '🧁': ['cupcake', 'cupcakes', 'คัพเค้ก', 'ชิ้น'],
+  '🐶': ['dog', 'dogs', 'หมา', 'ตัว'], '🐱': ['cat', 'cats', 'แมว', 'ตัว'], '🐰': ['bunny', 'bunnies', 'กระต่าย', 'ตัว'], '🐷': ['pig', 'pigs', 'หมู', 'ตัว'], '🐵': ['monkey', 'monkeys', 'ลิง', 'ตัว'], '🦊': ['fox', 'foxes', 'จิ้งจอก', 'ตัว'],
+  '🐼': ['panda', 'pandas', 'แพนด้า', 'ตัว'], '🐯': ['tiger', 'tigers', 'เสือ', 'ตัว'], '🐨': ['koala', 'koalas', 'โคอาล่า', 'ตัว'], '🦁': ['lion', 'lions', 'สิงโต', 'ตัว'], '🐮': ['cow', 'cows', 'วัว', 'ตัว']
+};
+const one = e => NAMES[e][SV.lang === 'th' ? 2 : 0], many = e => NAMES[e][SV.lang === 'th' ? 2 : 1], cw = e => NAMES[e][3];
+const PRAISE = { en: ['Yes!', 'You got it!', 'Great!', 'Super!', 'Wow!'], th: ['ใช่เลย!', 'เก่งมาก!', 'สุดยอด!', 'ถูกต้อง!', 'เยี่ยม!'] };
+const TEST = () => t('✏️ Test! ', '✏️ ทดสอบ! ');
+
+/* ========== little helpers ========== */
+const TAU = Math.PI * 2;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const easeIO = p => p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+const backOut = p => { const c = 1.7, x = p - 1; return 1 + (c + 1) * x * x * x + c * x * x };
+const range = n => [...Array(n).keys()];
+// Leaving a screen raises the token: every timer and promise made before it then stays silent.
+let token = 0;
+const later = (ms, fn) => { const tk = token; setTimeout(() => { if (tk === token) fn() }, ms) };
+const wait = ms => new Promise(r => later(ms, r));
+const gate = () => { const tk = token; let open; const p = new Promise(r => { open = v => { if (tk === token) r(v) } }); return { p, open } };
+
+/* ========== sound (made here, no files) ========== */
+let AC = null;
+function audio() {
+  if (!SV.sound) return null;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume().catch(() => {}) } catch (e) { return null }
+  return AC;
+}
+function tone(f, d, { type = 'sine', v = .15, to = 0, at = 0 } = {}) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + d);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + .012); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + d + .05);
+}
+function noise(d, { v = .12, f = 1200, at = 0 } = {}) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + at, n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), c = b.getChannelData(0);
+  for (let i = 0; i < n; i++) c[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), q = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  s.connect(q).connect(g).connect(a.destination); s.start(t0); s.stop(t0 + d);
+}
+const PENTA = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
+const sfx = {
+  plop: () => { tone(420, .13, { to: 150, v: .18 }); noise(.05, { v: .04, f: 900 }) },
+  pop: () => { tone(380, .11, { to: 980, v: .15 }); noise(.08, { v: .06, f: 2600 }) },
+  tick: i => tone(PENTA[i % PENTA.length], .14, { type: 'triangle', v: .15 }),
+  zip: i => { noise(.1, { v: .05, f: 3800 }); tone(PENTA[i % PENTA.length], .16, { type: 'triangle', v: .14 }) },
+  ding: () => { tone(880, .18, { v: .13 }); tone(1320, .32, { v: .11, at: .1 }) },
+  hmm: () => tone(230, .2, { type: 'triangle', v: .07, to: 200 }),        // mistakes stay quiet and dull on purpose
+  level: () => [523, 659, 784].forEach((f, i) => tone(f, .24, { v: .12, at: i * .08 })),
+  boing: () => tone(180, .35, { to: 640, v: .13 }),
+  munch: () => [0, .13, .26].forEach(at => noise(.07, { v: .15, f: 1700, at })),
+  whoosh: () => { noise(1.4, { v: .22, f: 600 }); tone(90, 1.2, { type: 'sawtooth', v: .05, to: 40 }) },
+  clunk: () => { tone(150, .16, { type: 'square', v: .07, to: 90 }); noise(.07, { v: .16, f: 2200 }) },
+  beep: () => range(4).forEach(i => tone(pick(PENTA), .09, { type: 'square', v: .05, at: i * .1 })),
+  fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .24, { type: 'triangle', v: .13, at: i * .11 })),
+  dance: () => range(16).forEach(i => { const at = i * .14; if (i % 4 === 0) tone(130, .13, { to: 46, v: .26, at }); if (i % 4 === 2) noise(.06, { v: .09, f: 5200, at }); if (i % 3 !== 2) tone(PENTA[[0, 3, 4, 3, 5, 4, 3, 1][(i >> 1) % 8]], .12, { type: 'square', v: .035, at }) })
+};
+
+/* ========== read aloud ========== */
+const synth = window.speechSynthesis || null;
+let voices = [], utter = null, sayNo = 0;
+const loadVoices = () => { try { voices = synth.getVoices() || [] } catch (e) { voices = [] } };
+if (synth) { loadVoices(); try { synth.onvoiceschanged = loadVoices } catch (e) {} }
+const hush = () => { sayNo++; try { if (synth) synth.cancel() } catch (e) {} };
+function spoken(s) { // small letters so "UP" is a word, and no emoji
+  const th = SV.lang === 'th';
+  return s.toLowerCase().replace(/=/g, th ? ' เท่ากับ ' : ' equals ').replace(/÷/g, th ? ' หาร ' : ' divided by ').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+function say(text) { // resolves when the sentence ends (or should have ended)
+  const g = gate(), no = ++sayNo;
+  if (!SV.voice || !synth) { setTimeout(g.open, Math.min(2600, 500 + text.length * 28)); return g.p }
+  try {
+    const busy = synth.speaking || synth.pending; if (busy) synth.cancel();
+    const u = utter = new SpeechSynthesisUtterance(spoken(text)), th = SV.lang === 'th';
+    u.lang = th ? 'th-TH' : 'en-US'; u.rate = th ? .9 : .92; u.pitch = 1.12;
+    const has = p => voices.find(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith(p));
+    const v = th ? has('th') : has('en-us') || has('en'); if (v) u.voice = v;
+    u.onend = u.onerror = () => g.open();
+    if (busy) later(70, () => { if (no === sayNo) try { synth.speak(u) } catch (e) { g.open() } }); else synth.speak(u);
+    setTimeout(g.open, Math.min(7000, 1300 + text.length * (th ? 95 : 80)));
+  } catch (e) { g.open() }
+  return g.p;
+}
+
+/* ========== the robot he builds: one part per trick ========== */
+const INK = '#1d2b4f';
+const PARTS = {
+  boots: { c: '#ff8a3d', box: '84 326 152 60', name: L('BIG BOOTS', 'รองเท้าบูต'), gold: L('GOLD BOOTS', 'รองเท้าบูตทอง') },
+  arms: { c: '#5b8cff', box: '206 142 84 104', name: L('ROBOT ARMS', 'แขนหุ่นยนต์'), gold: L('GOLD ARMS', 'แขนทอง') },
+  crown: { c: '#a874ff', box: '96 4 128 76', name: L('a CROWN', 'มงกุฎ'), gold: L('a GOLD CROWN', 'มงกุฎทอง') },
+  shades: { c: '#ff5d8f', box: '96 84 128 74', name: L('STAR GLASSES', 'แว่นดาว'), gold: L('GOLD GLASSES', 'แว่นทอง') },
+  heart: { c: '#ff4d6d', box: '126 212 68 68', name: L('a GLOWING HEART', 'หัวใจเรืองแสง'), gold: L('a GOLD HEART', 'หัวใจทอง') },
+  jet: { c: '#1fb5a5', box: '56 188 52 142', name: L('a ROCKET PACK', 'เป้จรวด'), gold: L('a GOLD ROCKET PACK', 'เป้จรวดทอง') },
+  cape: { c: '#e5484d', box: '36 204 248 178', name: L('a SUPER CAPE', 'ผ้าคลุมฮีโร่'), gold: L('a GOLD CAPE', 'ผ้าคลุมทอง') }
+};
+const star5 = (x, y, R) => range(10).map(i => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * .52 : R; return (x + Math.cos(a) * r).toFixed(1) + ',' + (y + Math.sin(a) * r).toFixed(1) }).join(' ');
+function part(p, lv) { // lv 0 = pencil outline, 1 = colour, 2 = gold
+  const F = lv === 2 ? '#ffc933' : PARTS[p].c, A = lv ? `fill="${F}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"` : 'class="gh"', on = s => lv ? s : '', shine = d => on(`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="6" stroke-linecap="round"/>`);
+  if (p === 'cape') return `<path d="M116 212C76 258 62 316 46 370Q104 350 160 372Q216 350 274 370C258 316 244 258 204 212Z" ${A}/>` + shine('M84 304Q76 328 70 348M236 304Q244 328 250 348');
+  if (p === 'boots') return `<path d="M116 334H150V378H98Q84 378 86 364Q89 350 116 350Z" ${A}/><path d="M204 334H170V378H222Q236 378 234 364Q231 350 204 350Z" ${A}/>` + shine('M128 344V356M192 344V356');
+  if (p === 'heart') return `<g class="${lv ? 'beat' : ''}"><path d="M160 272C124 246 132 218 149 220Q157 221 160 231Q163 221 171 220C188 218 196 246 160 272Z" ${A}/>${shine('M145 232Q142 236 144 242')}</g>`;
+  if (p === 'crown') return `<path d="M110 72L101 24L134 46L160 12L186 46L219 24L210 72Z" ${A}/>` + on(`<circle cx="160" cy="54" r="8" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="131" cy="58" r="5" fill="#fff"/><circle cx="189" cy="58" r="5" fill="#fff"/>`);
+  if (p === 'shades') return `<path d="M150 118H170" ${lv ? `stroke="${INK}" stroke-width="9"` : 'class="gh"'}/><polygon points="${star5(131, 122, 32)}" ${A}/><polygon points="${star5(189, 122, 32)}" ${A}/>` + shine('M122 114L128 108M180 114L186 108');
+  if (p === 'jet') return [0, 1].map(m => `<g ${m ? 'transform="translate(320 0) scale(-1 1)"' : ''}>${on('<path class="flame" d="M66 296Q82 346 98 296Z" fill="#ffb020"/><path class="flame" d="M74 296Q82 322 90 296Z" fill="#fff2a8"/>')}<path d="M64 228Q64 196 82 196Q100 196 100 228V284Q100 296 88 296H76Q64 296 64 284Z" ${A}/>${shine('M75 226V262')}</g>`).join('');
+  const arm = (c, d, x, y) => lv ? `<g class="${c}"><path d="${d}" fill="none" stroke="${INK}" stroke-width="29" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${F}" stroke-width="17" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="18" ${A}/><path d="M${x - 7} ${y - 5}Q${x} ${y + 6} ${x + 7} ${y - 5}" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/></g>` : `<path class="gh" d="${d}"/><circle class="gh" cx="${x}" cy="${y}" r="17"/>`;
+  return arm('armL', 'M104 232Q64 240 60 276', 58, 292) + arm('armR', 'M216 232Q262 226 266 188', 268, 170);
+}
+const level = p => { const id = TRICKS.find(k => k.part === p).id; return SV.done.satit[id] ? 2 : SV.done.easy[id] ? 1 : 0 };
+function robot({ head = false, fresh = '', mood = '', want = '' } = {}) {
+  const P = p => { const lv = level(p); return lv && p === fresh ? `<g class="fresh">${part(p, lv)}</g>` : head && !lv ? '' : !lv && p === want ? `<g class="want">${part(p, 0)}</g>` : part(p, lv) };
+  const st = `stroke="${INK}" stroke-width="6" stroke-linejoin="round"`, eye = w => `fill="none" stroke="#8df7d4" stroke-width="${w}" stroke-linecap="round"`;
+  return `<svg class="bot" data-mood="${mood}" viewBox="${head ? '52 4 216 190' : '0 0 320 400'}" aria-hidden="true"><g class="all">
+    ${head ? '' : P('cape') + P('jet') + `<path d="M133 300V362M187 300V362" stroke="${INK}" stroke-width="20" stroke-linecap="round"/><path d="M133 302V362M187 302V362" stroke="#c9d6ee" stroke-width="9" stroke-linecap="round"/>` + P('boots') + P('arms') + `<rect x="100" y="198" width="120" height="112" rx="30" fill="#8fd0ff" ${st}/><path d="M116 290H204" stroke="#fff" stroke-opacity=".7" stroke-width="6" stroke-linecap="round"/><circle cx="118" cy="218" r="4" fill="${INK}"/><circle cx="202" cy="218" r="4" fill="${INK}"/>` + P('heart')}
+    <rect x="58" y="104" width="22" height="44" rx="10" fill="#ffd23f" ${st}/><rect x="240" y="104" width="22" height="44" rx="10" fill="#ffd23f" ${st}/>
+    ${level('crown') && fresh !== 'crown' ? '' : `<path d="M160 70V42" stroke="${INK}" stroke-width="7"/><circle cx="160" cy="34" r="11" fill="#ffd23f" ${st}/>`}
+    <rect x="74" y="66" width="172" height="124" rx="44" fill="#a9dcff" ${st}/><path d="M98 84Q108 76 122 76" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <rect x="93" y="86" width="134" height="84" rx="30" fill="#17233f"/>
+    <g class="ok"><g class="eyes"><ellipse cx="131" cy="120" rx="11" ry="14" fill="#8df7d4"/><ellipse cx="189" cy="120" rx="11" ry="14" fill="#8df7d4"/></g><path d="M145 147Q160 157 175 147" ${eye(6)}/></g>
+    <g class="hp"><path d="M117 125Q131 106 145 125M175 125Q189 106 203 125" ${eye(8)}/><path d="M142 142Q160 170 178 142Z" fill="#ff8fb0"/></g>
+    ${P('shades')}${P('crown')}</g></svg>`;
+}
+const prize = (p, lv) => `<svg class="bot" style="overflow:hidden" viewBox="${PARTS[p].box}" aria-hidden="true">${part(p, lv)}</svg>`;
+
+/* ========== paper + drawing ========== */
+let W = 0, H = 0, DPR = 1, k = 1, VW = 1000, VH = 700, T = 0, paper = null;
+const EF = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif', TF = 'Fredoka,Mali,system-ui,sans-serif';
+const PEN = '#3b3b52', RED = '#e5484d', BLUE = '#2b59c3', GREEN = '#15924a';
+const SIDE = { left: '#3f6ff0', right: '#ff5d8f' };
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); fx.width = W; fx.height = H;
+  k = W < H * .9 ? Math.min(W / 720, H / 1050) : Math.min(W / 1000, H / 720); VW = W / k; VH = H / k;
+  drawPaper(); relayout(); dirty = true;
+}
+function drawPaper() {
+  paper = document.createElement('canvas'); paper.width = cv.width; paper.height = cv.height;
+  const b = paper.getContext('2d'); b.setTransform(DPR * k, 0, 0, DPR * k, 0, 0);
+  b.fillStyle = '#fffaf0'; b.fillRect(0, 0, VW, VH); b.lineWidth = 1.2;
+  const ln = (x, y, x2, y2) => { b.beginPath(); b.moveTo(x, y); b.lineTo(x2, y2); b.stroke() };
+  b.strokeStyle = 'rgba(70,130,220,.13)'; for (let y = 40; y < VH; y += 40) ln(0, y, VW, y);
+  b.strokeStyle = 'rgba(70,130,220,.07)'; for (let x = 20; x < VW; x += 40) ln(x, 0, x, VH);
+  // pencil doodles down both edges
+  let s = 11; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  b.strokeStyle = '#efe5cb'; b.lineWidth = 3.5; b.lineCap = b.lineJoin = 'round';
+  for (let i = 0; i < 12; i++) {
+    const x = i % 2 ? VW - 24 - r() * 12 : 24 + r() * 12, y = 130 + (VH - 170) * (i + r() * .7) / 12, z = 9 + r() * 8;
+    b.save(); b.translate(x, y); b.rotate(r() - .5); b.beginPath();
+    const kind = i % 6;
+    if (kind === 0) star5(0, 0, z).split(' ').forEach((p, j) => { const [a, c] = p.split(',').map(Number); j ? b.lineTo(a, c) : b.moveTo(a, c) }), b.closePath();
+    else if (kind === 1) { b.moveTo(-z, 0); b.lineTo(z, 0); b.moveTo(0, -z); b.lineTo(0, z) }
+    else if (kind === 2) for (let a = 0; a < 12; a += .3) b.lineTo(Math.cos(a) * a * z / 12, Math.sin(a) * a * z / 12);
+    else if (kind === 3) { b.moveTo(-z, -5); b.lineTo(z, -5); b.moveTo(-z, 6); b.lineTo(z, 6) }
+    else if (kind === 4) b.arc(0, 0, z, 0, TAU);
+    else { b.moveTo(0, -z); b.lineTo(z, z * .8); b.lineTo(-z, z * .8); b.closePath() }
+    b.stroke(); b.restore();
+  }
+}
+const sprites = new Map();
+function sprite(e) { // each emoji is drawn once, centred on its real ink
+  let c = sprites.get(e); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 272;
+  const g = c.getContext('2d'); g.font = `190px ${EF}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const m = g.measureText(e);
+  g.fillText(e, 136 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 136 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  sprites.set(e, c); return c;
+}
+function emo(e, x, y, z, rot = 0, alpha = 1) {
+  if (z <= 0) return; const q = z * 272 / 190;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.drawImage(sprite(e), -q / 2, -q / 2, q, q); ctx.restore();
+}
+function rr(x, y, w, h, r, fill, stroke, lw = 3) {
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  if (fill) { ctx.fillStyle = fill; ctx.fill() } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke() }
+}
+function disc(x, y, rx, ry, fill, stroke, lw = 3) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); if (fill) { ctx.fillStyle = fill; ctx.fill() } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke() } }
+function txt(s, x, y, z, col = PEN, edge = '#fffaf0', align = 'center') {
+  ctx.font = `700 ${z}px ${TF}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = z * .24;
+  ctx.strokeStyle = edge; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function badge(n, x, y, r, col = BLUE) { disc(x, y, r, r, col, '#fff', Math.max(2, r * .18)); ctx.font = `700 ${r * 1.35}px ${TF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(n, x, y + r * .08) }
+function equation(bits, x, y, z, col = PEN) { // text and pictures on one line, e.g. 1 🍉 = 3 🍎
+  ctx.font = `700 ${z}px ${TF}`;
+  const w = bits.map(b => NAMES[b] ? z * 1.12 : ctx.measureText(b).width), gap = z * .3, all = w.reduce((a, b) => a + b, 0) + gap * (bits.length - 1);
+  let cx = x - all / 2; bits.forEach((b, i) => { NAMES[b] ? emo(b, cx + w[i] / 2, y, z * 1.05) : txt(b, cx + w[i] / 2, y, z, col); cx += w[i] + gap });
+}
+const popS = i => i.t0 == null ? 1 : Math.max(0, backOut(clamp((T - i.t0) / .32, 0, 1)));
+const hopY = i => { if (i.h0 == null) return 0; const p = (T - i.h0) / .5; return p > 0 && p < 1 ? -Math.sin(Math.PI * p) * (i.hh || 34) : 0 };
+const shakeX = i => { if (i.s0 == null) return 0; const p = (T - i.s0) / .5; return p > 0 && p < 1 ? Math.sin(p * 20) * 7 * (1 - p) : 0 };
+
+/* ========== the scene: everything lying on the paper ========== */
+const blank = () => ({ scales: [], flys: [], marks: [], labels: [], layout: null, draw: null, over: null, tap: null, target: null, recount: null, noCh: false });
+let SC = blank();
+const G = { screen: 'home', i: 0, r: 0, miss: 0, memo: {}, guided: false, idle: 0, delay: 6, waiting: false, choosing: false, q: '', hinted: false, slide: 0, slideTo: 0 };
+const bits = []; // confetti, smoke and crumbs, in screen pixels
+function scene(o) { SC = Object.assign(blank(), o); chEl.innerHTML = ''; chEl.style.display = SC.noCh ? 'none' : ''; G.waiting = G.choosing = false; G.slide = CALM ? 0 : 1; G.slideTo = 0; relayout() }
+function area() { // the free paper between the speech bubble and the answers, in scene units
+  const top = Math.max($('#bubble').getBoundingClientRect().bottom, chipEl.getBoundingClientRect().bottom) + 12, bot = SC.noCh ? H - 16 : chEl.getBoundingClientRect().top - 10, pad = Math.min(26, W * .03);
+  return { x: pad / k, y: top / k, w: (W - 2 * pad) / k, h: Math.max(120, (bot - top) / k), b: bot / k, cx: VW / 2 };
+}
+function relayout() { if (G.screen === 'play' && SC.layout) SC.layout(area()) }
+const fly = (e, z, from, to, o = {}) => new Promise(res => SC.flys.push({ e, z, from, to, t: 0, ms: 480, arc: 60, res, x: from.x, y: from.y, ...o }));
+const line = (a, b, col = PEN, w = 5) => SC.marks.push({ k: 'line', a, b, col, w, t0: T });
+const ring = (at, col = BLUE, w = 5) => { SC.marks.push({ k: 'ring', at, col, w, t0: T }); noise(.18, { v: .05, f: 4000 }) };
+const label = (s, at, col = GREEN, z = 40, life = 1.9) => SC.labels.push({ s, at, col, z, t0: T, life });
+function pencil(x1, y1, x2, y2, p, col, w) { if (p <= 0) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * p, y1 + (y2 - y1) * p); ctx.stroke() }
+function cross(x, y, z, t0) { const p = clamp((T - t0) / .28, 0, 1), h = z * .34; pencil(x - h, y - h, x + h, y + h, Math.min(1, p * 2), RED, z * .1); pencil(x + h, y - h, x - h, y + h, p * 2 - 1, RED, z * .1) }
+const near = (list, x, y, r) => { let best = null, bd = r; for (const i of list) { const d = Math.hypot(x - i.x, y - i.y); if (d < bd) { bd = d; best = i } } return best };
+
+/* ---- balance scale (or a seesaw, same rule) ---- */
+const thing = (e, w, z) => ({ e, w, z });
+const mkScale = o => ({ x: 0, y: 0, s: 1, ang: 0, vel: 0, left: [], right: [], ...o });
+const weigh = l => l.reduce((a, i) => a + i.w, 0);
+const tiltOf = sc => { const d = weigh(sc.right) - weigh(sc.left); return d ? Math.sign(d) * Math.min(.3, .15 + .03 * (Math.abs(d) - 1)) * (sc.bench ? .66 : 1) : 0 };
+const downSide = sc => { const a = tiltOf(sc); return a > 0 ? 'right' : a < 0 ? 'left' : null };
+const other = s => s === 'left' ? 'right' : 'left';
+function place(sc, z, max = 1.35) {
+  const s = sc.s = sc.bench ? Math.min(max, z.w / 700, z.h / 350) : Math.min(max, z.w / 560, z.h / 345);
+  sc.x = z.x + z.w / 2; sc.y = sc.bench ? z.y + (z.h + 350 * s) / 2 - 92 * s : z.y + (z.h - 345 * s) / 2 + 124 * s;
+}
+function pan(sc, side) {
+  const d = side === 'left' ? -1 : 1, s = sc.s, R = (sc.bench ? 236 : 172) * s, x = sc.x + d * R * Math.cos(sc.ang), y = sc.y + d * R * Math.sin(sc.ang);
+  return { x, top: y, y: sc.bench ? y - 10 * s : y + 74 * s, w: 156 * s, s };
+}
+function spots(items, p) { // where things sit on a pan
+  const out = []; let i = 0, row = 0;
+  while (i < items.length) { const z = items[i].z * p.s, st = z * .86, n = Math.min(Math.max(1, Math.floor(p.w * 1.02 / st)), items.length - i); for (let j = 0; j < n; j++) out.push({ x: p.x + (j - (n - 1) / 2) * st, y: p.y - z * .46 - row * z * .8, z }); i += n; row++ }
+  return out;
+}
+const spotOf = (sc, side, i = 0) => spots(sc[side], pan(sc, side))[i];
+async function drop(sc, side, it, ms = 430) { // falls from the sky onto a pan
+  await fly(it.e, it.z * sc.s, { x: pan(sc, side).x, y: -80 }, () => spots([...sc[side], it], pan(sc, side)).pop(), { ms, arc: 0 });
+  it.t0 = T - .16; sc[side].push(it); sfx.plop();
+}
+function drawScale(sc) {
+  const s = sc.s, c = ctx, flat = Math.abs(sc.ang) < .025 && sc.left.length && weigh(sc.left) === weigh(sc.right), ps = ['left', 'right'].map(d => [d, pan(sc, d)]);
+  c.save(); if (sc.dim) c.globalAlpha = .38;
+  if (sc.focus) { c.save(); c.setLineDash([14, 11]); rr(sc.x - 268 * s, sc.y - 122 * s, 536 * s, 342 * s, 30 * s, 'rgba(255,210,63,.13)', '#ffc61a', 6); c.restore() }
+  if (sc.bench) {
+    c.beginPath(); c.moveTo(sc.x, sc.y - 6 * s); c.lineTo(sc.x - 58 * s, sc.y + 84 * s); c.lineTo(sc.x + 58 * s, sc.y + 84 * s); c.closePath(); c.fillStyle = '#5b6cff'; c.fill();
+  } else {
+    rr(sc.x - 72 * s, sc.y + 192 * s, 144 * s, 26 * s, 13 * s, '#3d4fc4'); rr(sc.x - 11 * s, sc.y, 22 * s, 196 * s, 9 * s, '#5b6cff');
+    c.strokeStyle = '#8a7560'; c.lineWidth = 3 * s; for (const [, p] of ps) { c.beginPath(); c.moveTo(p.x - p.w / 2 + 7 * s, p.y); c.lineTo(p.x, p.top); c.lineTo(p.x + p.w / 2 - 7 * s, p.y); c.stroke() }
+  }
+  const half = (sc.bench ? 300 : 186) * s;
+  c.save(); c.translate(sc.x, sc.y); c.rotate(sc.ang); rr(-half, -11 * s, half * 2, 22 * s, 11 * s, '#ff8a3d'); rr(-half + 9 * s, -7 * s, half * 2 - 18 * s, 5 * s, 3 * s, 'rgba(255,255,255,.4)'); c.restore();
+  // the friendly middle: looks at the DOWN side, smiles when level
+  const r = 29 * s, ex = clamp(sc.ang * 16, -4, 4) * s; disc(sc.x, sc.y, r, r, flat ? '#8ff0b0' : '#ffd23f', flat ? '#2fa85a' : '#d99a00', 4 * s);
+  c.lineCap = 'round'; c.strokeStyle = c.fillStyle = INK; c.lineWidth = 3.4 * s;
+  for (const d of [-1, 1]) if (flat) { c.beginPath(); c.arc(sc.x + d * 10 * s, sc.y - 3 * s, 5 * s, Math.PI, TAU); c.stroke() } else disc(sc.x + d * 10 * s + ex, sc.y - 5 * s, 4.2 * s, 5.4 * s, INK);
+  c.beginPath(); flat ? c.arc(sc.x, sc.y + 4 * s, 9 * s, .15, Math.PI - .15) : (c.moveTo(sc.x - 6 * s + ex, sc.y + 11 * s), c.lineTo(sc.x + 6 * s + ex, sc.y + 11 * s)); c.stroke();
+  for (const [d, p] of ps) {
+    if (!sc.bench) { c.beginPath(); c.moveTo(p.x - p.w / 2, p.y); c.quadraticCurveTo(p.x, p.y + 50 * s, p.x + p.w / 2, p.y); c.closePath(); c.fillStyle = sc.tint ? SIDE[d] : '#ffc21a'; c.fill(); disc(p.x, p.y, p.w / 2, 8 * s, sc.tint ? '#ffffffb0' : '#ffe27a', sc.tint ? SIDE[d] : '#d99a00', 3 * s) }
+    const at = spots(sc[d], p); sc[d].forEach((it, i) => emo(it.e, at[i].x + shakeX(it), at[i].y + hopY(it) * s, at[i].z * popS(it)));
+  }
+  if (sc.arrow) { const [d, dir] = sc.arrow, p = pan(sc, d), o = (d === 'left' ? -1 : 1) * (sc.bench ? 104 : 122) * s; emo(dir === 'down' ? '⬇️' : '⬆️', clamp(p.x + o, 36 * s, VW - 36 * s), p.y - 44 * s + Math.sin(T * 7) * 7 * (dir === 'down' ? 1 : -1), 62 * s) }
+  c.restore();
+}
+
+/* ========== frame loop ========== */
+let last = performance.now(), dirty = true;
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt; update(dt); if (dirty) draw(); dirty = G.screen === 'play' || bits.length > 0; requestAnimationFrame(frame) }
+function update(dt) {
+  for (const sc of SC.scales) { const a = tiltOf(sc), h = dt / 3; for (let i = 0; i < 3; i++) { sc.vel += (-54 * (sc.ang - a) - 6.4 * sc.vel) * h; sc.ang += sc.vel * h } }
+  for (const f of SC.flys.slice()) {
+    f.t = Math.min(1, f.t + dt * 1000 / f.ms); const g = f.to(), e = easeIO(f.t);
+    f.x = f.from.x + (g.x - f.from.x) * e; f.y = f.from.y + (g.y - f.from.y) * e - f.arc * Math.sin(Math.PI * f.t);
+    if (f.t >= 1) { SC.flys.splice(SC.flys.indexOf(f), 1); f.res() }
+  }
+  SC.labels = SC.labels.filter(l => T - l.t0 < l.life);
+  G.slide += (G.slideTo - G.slide) * Math.min(1, dt * 11); if (Math.abs(G.slide - G.slideTo) < .002) G.slide = G.slideTo;
+  for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.r += p.vr * dt; if (p.grow) p.z += p.grow * dt; if ((p.life -= dt) <= 0) bits.splice(i, 1) }
+  if (G.waiting && G.screen === 'play') {
+    G.idle += dt;
+    if (G.choosing && SC.recount && G.idle > G.delay && !(SC.target && SC.target())) { G.idle = -4; SC.recount() } // stuck on the number: count along with him
+  }
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); if (paper) ctx.drawImage(paper, 0, 0);
+  if (G.screen === 'play') {
+    ctx.setTransform(DPR * k, 0, 0, DPR * k, G.slide * W * DPR, 0);
+    if (SC.draw) SC.draw();
+    SC.scales.forEach(drawScale);
+    for (const m of SC.marks) {
+      const p = clamp((T - m.t0) / .38, 0, 1);
+      if (m.k === 'line') { const a = m.a(), b = m.b(); pencil(a.x, a.y, b.x, b.y, p, m.col, m.w) }
+      else { const c = m.at(); ctx.strokeStyle = m.col; ctx.lineWidth = m.w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, -2, -2 + TAU * 1.05 * p); ctx.stroke() }
+    }
+    if (SC.over) SC.over();
+    for (const f of SC.flys) emo(f.e, f.x, f.y, f.z);
+    for (const l of SC.labels) { const a = l.at(), u = (T - l.t0) / l.life; ctx.save(); ctx.globalAlpha = u > .8 ? (1 - u) * 5 : 1; txt(l.s, clamp(a.x, 90, VW - 90), a.y - (T - l.t0) * 14, l.z * Math.max(0, backOut(clamp((T - l.t0) / .25, 0, 1)))  || 1, l.col); ctx.restore() }
+    if (G.waiting && SC.target && G.idle > G.delay) { // the helping finger
+      const g = SC.target(); if (g && g.btn) { const b = chEl.querySelector(`[data-v="${g.btn}"]`); if (b) b.classList.add('look') }
+      else if (g) {
+        const p = easeIO((T * .62) % 1), x = g.x2 == null ? g.x : g.x + (g.x2 - g.x) * p, y = g.y2 == null ? g.y : g.y + (g.y2 - g.y) * p, r = (g.z || 70) * .62;
+        if (g.x2 == null) { ctx.globalAlpha = .55 + Math.sin(T * 6.5) * .25; disc(g.x, g.y, r + 4, r + 4, null, '#ffb800', 8); ctx.globalAlpha = 1 }
+        emo('👆', x + 10, y + (g.x2 == null ? r + 30 + Math.sin(T * 6.5) * 9 : 46), 76);
+      }
+    }
+  }
+  fc.clearRect(0, 0, W, H);
+  for (const p of bits) { fc.save(); fc.globalAlpha = clamp(p.life / .5, 0, 1) * p.a; fc.fillStyle = p.c; fc.translate(p.x, p.y); fc.rotate(p.r); if (p.round) { fc.beginPath(); fc.arc(0, 0, p.z, 0, TAU); fc.fill() } else fc.fillRect(-p.z, -p.z * .5, p.z * 2, p.z); fc.restore() }
+}
+const CONF = ['#ff5d8f', '#ffd23f', '#3f6ff0', '#22c55e', '#ff9f43', '#a874ff'];
+function confetti(x, y, n = 34) { if (CALM) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 120 + Math.random() * 340; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 240, g: 560, r: a, vr: (Math.random() - .5) * 11, life: 1.1 + Math.random() * .7, a: 1, c: pick(CONF), z: 4 + Math.random() * 5 }) } }
+function puff(x, y, c, n, z, grow = 0, g = 500) { if (CALM) return; for (let i = 0; i < n; i++) bits.push({ x: x * k, y: y * k, vx: (Math.random() - .5) * 230, vy: -Math.random() * 200, g, r: 0, vr: 0, life: .5 + Math.random() * .5, a: grow ? .75 : 1, c, z: z * (.6 + Math.random() * .8), grow, round: true }) }
+
+/* ========== talking, hints, answers ========== */
+function setChips(list) { chipEl.innerHTML = ''; for (const [e, s] of list) { const d = document.createElement('div'); d.className = 'chip'; const i = document.createElement('span'); i.textContent = e; d.append(i, s); chipEl.append(d) } }
+function mood(m) { const b = $('#av .bot'); if (b) b.dataset.mood = m }
+function ask(text, chip) { G.q = text; G.hinted = false; sayEl.textContent = text; [...chipEl.children].forEach((c, i) => c.classList.toggle('on', i === chip)); mood(''); return say(text) }
+// wait for him. guided = the finger shows at once; later rounds it only comes when he is stuck
+function arm(guided, test) { G.guided = guided; G.delay = guided ? .5 : test ? 11 : 6.5; G.idle = 0; G.waiting = true }
+function did() { G.idle = 0; if (G.hinted) { G.hinted = false; sayEl.textContent = G.q } }
+let oopsAt = -9;
+function oops(text, soft) { // quiet, no show: a wrong tap should never be the fun part
+  if (T - oopsAt < .9) return; oopsAt = T;
+  if (!soft && !G.guided) G.miss++;
+  sfx.hmm(); G.hinted = true; sayEl.textContent = text; say(text); G.idle = 99;
+}
+function buttons(opts, cb) {
+  chEl.innerHTML = '';
+  for (const o of opts) { const b = document.createElement('button'); b.className = 'pick'; b.dataset.v = o.v; b.textContent = o.e; if (o.t) { const s = document.createElement('small'); s.textContent = o.t; b.append(s) } b.addEventListener('click', () => cb(o.v, b)); chEl.append(b) }
+}
+function numbers(ans, trap) { // the answer and two near misses; Satit adds the classic wrong answer
+  const s = new Set([ans]); if (sat() && trap > 0) s.add(trap);
+  for (const v of shuffle([ans - 1, ans + 1, ans - 2, ans + 2])) if (v > 0 && s.size < 3) s.add(v);
+  return [...s].sort((a, b) => a - b);
+}
+function choose(ans, trap, hint) { // three number buttons; resolves when he picks the right one
+  const g = gate(); let miss = 0, shut = false;
+  G.ans = ans; G.choosing = true; G.waiting = true; G.idle = G.guided ? 99 : 0; if (!G.guided) G.delay = 9;
+  buttons(numbers(ans, trap).map(v => ({ e: v, v })), (v, b) => {
+    if (shut) return;
+    if (v === ans) { shut = true; G.waiting = G.choosing = false; b.classList.remove('look'); b.classList.add('ok'); g.open(); return }
+    if (b.classList.contains('no')) return;
+    b.classList.add('no'); oopsAt = -9; oops(typeof hint === 'function' ? hint() : hint);
+    if (++miss > 1) chEl.querySelector(`[data-v="${ans}"]`).classList.add('look');
+  });
+  return g.p;
+}
+function countUp(list, ms = 330) { list.forEach((o, i) => later(i * ms, () => { o.lab = i + 1; o.h0 = T; o.hh = 16; sfx.tick(i) })); return wait(list.length * ms + 250) }
+async function yay(text) { // all the party is here, on the right answer
+  G.waiting = G.choosing = false; SC.tap = SC.target = null; sfx.ding(); mood('happy');
+  const b = $('#bubble').getBoundingClientRect(); confetti(W / 2, b.bottom + H * .16);
+  const s = pick(PRAISE[SV.lang]) + ' ' + text; sayEl.textContent = s;
+  await Promise.all([say(s), wait(1300)]);
+}
+
+/* ========== TRICK 1: seesaw rule. DOWN = heavy, UP = light ========== */
+const WT = { '🐘': [9, 108], '🦖': [9, 108], '🚂': [9, 98], '🐻': [8, 94], '🚗': [8, 94], '🍉': [6, 88], '🐜': [1, 46], '🐥': [1, 52], '🐝': [1, 50], '🍒': [1, 50], '🐸': [2, 56], '⚽': [2, 54], '🎈': [1, 108], '🧸': [2, 98], '🍃': [1, 94], '🔨': [6, 56], '⚓': [7, 56], '🧱': [6, 54] };
+const BIGHEAVY = [['🐘', '🐜'], ['🦖', '🐥'], ['🚗', '🐝'], ['🍉', '🍒'], ['🐻', '🐸'], ['🚂', '⚽']];
+const BIGLIGHT = [['🎈', '🔨'], ['🧸', '⚓'], ['🍃', '🧱'], ['🎈', '🧱'], ['🧸', '🔨'], ['🍃', '⚓']]; // look at the scale, not at the size
+const EVEN = [['🧸', '⚽'], ['🍉', '🧱'], ['🎈', '🍃'], ['🐻', '🚗'], ['🐘', '🔨']];
+async function seesaw(r) {
+  const S = sat(), guided = r === 0, people = guided && !S;
+  if (!r) G.memo.even = pick([2, 3]);
+  const even = r === G.memo.even, same = r > 1 || (S && r > 0), q = guided ? 'heavy' : r === 1 ? 'light' : pick(['heavy', 'light']), tricky = !even && (S || r > 1);
+  let [A, B] = people ? [thing('👨', 8, 128), thing('👦', 3, 92)] : pick(even ? EVEN : tricky ? BIGLIGHT : BIGHEAVY).map(e => thing(e, even ? 5 : WT[e][0], WT[e][1]));
+  if (Math.random() < .5) [A, B] = [B, A];
+  const sc = mkScale({ bench: people });
+  setChips([['⬇️', t('DOWN = HEAVY', 'ลงต่ำ = หนัก')], ['⬆️', t('UP = LIGHT', 'ยกขึ้น = เบา')]]);
+  scene({ scales: [sc], noCh: !same, layout: a => place(sc, a) });
+  ask((r === 3 ? TEST() : '') + (people ? t('Who is HEAVY? Tap the one who goes DOWN!', 'ใครหนักกว่า? แตะคนที่ลงต่ำ!')
+    : q === 'heavy' ? same ? t('Which one is HEAVIER? Or the SAME?', 'อันไหนหนักกว่า? หรือเท่ากัน?') : t('Tap the HEAVY one. It goes DOWN!', 'แตะอันที่หนักกว่า มันจะลงต่ำ!')
+    : same ? t('Which one is LIGHTER? Or the SAME?', 'อันไหนเบากว่า? หรือเท่ากัน?') : t('Now tap the LIGHT one!', 'ทีนี้แตะอันที่เบากว่า!')), q === 'heavy' ? 0 : 1);
+  await wait(250); await drop(sc, 'left', A); await drop(sc, 'right', B);
+  const want = even ? 'same' : (q === 'heavy') === (A.w > B.w) ? 'left' : 'right', got = gate();
+  const answer = v => {
+    if (v === want) return got.open();
+    const d = downSide(sc); if (!even) sc.arrow = q === 'heavy' ? [d, 'down'] : [other(d), 'up'];
+    oops(even ? t('The scale is flat. Flat = the SAME.', 'ตาชั่งตรง ตรง = เท่ากัน') : q === 'heavy' ? t('Find the side that is DOWN.', 'หาข้างที่ลงต่ำ') : t('Find the side that is UP.', 'หาข้างที่ยกขึ้น'));
+  };
+  SC.tap = (x, y, slide) => { if (!slide) answer(x < sc.x ? 'left' : 'right') };
+  SC.target = () => want === 'same' ? { btn: 'same' } : spotOf(sc, want);
+  if (same) buttons([{ e: '⚖️', t: t('SAME', 'เท่ากัน'), v: 'same' }], answer);
+  arm(guided, r === 3);
+  await got.p;
+  if (even) { chEl.firstChild.classList.add('ok'); A.h0 = B.h0 = T; label(t('SAME!', 'เท่ากัน!'), () => ({ x: sc.x, y: sc.y - 74 * sc.s })) }
+  else {
+    const d = downSide(sc), up = sc[other(d)][0]; sc.arrow = q === 'heavy' ? [d, 'down'] : [other(d), 'up'];
+    ring(() => { const p = spotOf(sc, want); return { x: p.x, y: p.y, rx: p.z * .66, ry: p.z * .62 } }, RED);
+    label(q === 'heavy' ? t('HEAVY!', 'หนัก!') : t('LIGHT!', 'เบา!'), () => { const p = spotOf(sc, want); return { x: p.x, y: p.y - p.z * .86 } }, q === 'heavy' ? RED : BLUE);
+    sc.vel += (d === 'right' ? 1 : -1) * 1.5; up.h0 = T; up.hh = 90; sfx.boing(); // the heavy side kicks the light one into the air
+  }
+  await yay(even ? t('Flat means the SAME!', 'ตรง แปลว่าเท่ากัน!') : tricky ? t('Big is not always heavy!', 'ของใหญ่ไม่ได้หนักเสมอไป!') : q === 'heavy' ? t('DOWN is HEAVY!', 'ลงต่ำ แปลว่าหนักกว่า!') : t('UP is LIGHT!', 'ยกขึ้น แปลว่าเบากว่า!'));
+}
+
+/* ========== TRICK 2: match them; the ones with no partner = how many to add ========== */
+const LOTS = ['🍎', '🍊', '🍓', '⚽', '🚗', '🧸', '🐸'];
+const flatNow = sc => { sfx.level(); label(t('LEVEL!', 'เท่ากันแล้ว!'), () => ({ x: sc.x, y: sc.y - 74 * sc.s })) };
+async function addUntilLevel() { // the one idea first: the UP side needs more
+  const e = pick(['🍎', '🍊', '🍓']), n = pick([[4, 2], [2, 4], [5, 3], [3, 5]]), sc = mkScale({ tint: true });
+  ['left', 'right'].forEach((d, i) => { sc[d] = range(n[i]).map(() => thing(e, 1, 42)) }); sc.ang = tiltOf(sc);
+  const up = other(downSide(sc)), need = Math.abs(n[0] - n[1]), got = gate(); let sent = 0, here = 0;
+  scene({ scales: [sc], noCh: true, layout: a => place(sc, a) });
+  ask(t('The UP side needs MORE. Tap it!', 'ข้างที่ยกขึ้นต้องเพิ่ม แตะเลย!'), 1);
+  await wait(500);
+  SC.target = () => { const p = pan(sc, up); return { x: p.x, y: p.y - 24 * sc.s, z: 120 * sc.s } };
+  SC.tap = (x, y, slide) => {
+    if (slide || sent >= need) return;
+    if ((x < sc.x ? 'left' : 'right') !== up) return oops(t('This side is DOWN. Add to the UP side.', 'ข้างนี้ลงต่ำแล้ว เพิ่มที่ข้างที่ยกขึ้นนะ'));
+    did(); sent++;
+    drop(sc, up, thing(e, 1, 42), 380).then(() => { here++; label('+' + here, () => { const p = pan(sc, up); return { x: p.x, y: p.y - 112 * sc.s } }, BLUE, 52, 1.2); sfx.tick(here); if (here === need) got.open() });
+  };
+  arm(true); await got.p; G.waiting = false; await wait(350); flatNow(sc);
+  await yay(t(`You added ${need}. LEVEL!`, `เพิ่มไป ${need} ${cw(e)} เท่ากันแล้ว!`));
+}
+async function match(r) {
+  const S = sat(), test = r === 3, guided = r === (S ? 0 : 1);
+  setChips([['🤝', t('Match them', 'จับคู่')], ['➕', t('No partner? ADD!', 'ไม่มีคู่ = ต้องเพิ่ม')]]);
+  if (!r && !S) return addUntilLevel();
+  const n = pick(S ? [[[6, 3], [3, 6]], [[4, 8], [8, 4]], [[7, 4], [5, 8]], [[5, 9], [9, 6], [4, 9]]][r] : [0, [[3, 5], [5, 3]], [[6, 4], [4, 6], [3, 6]], [[5, 2], [2, 5], [6, 3], [7, 4]]][r]);
+  const e = pick(LOTS), sc = mkScale({ tint: true }), need = Math.abs(n[0] - n[1]), few = Math.min(...n), up = n[0] < n[1] ? 'left' : 'right', lo = n[0] < n[1] ? 0 : 1, got = gate();
+  ['left', 'right'].forEach((d, i) => { sc[d] = range(n[i]).map(() => thing(e, 1, 36)) }); sc.ang = tiltOf(sc);
+  const rows = n.map((c, row) => range(c).map(i => ({ row, i, x: 0, y: 0, t0: T + .25 + i * .06 }))), all = rows.flat(), box = { x: 0, y: 0, w: 0, h: 0 }; let z = 60, pairs = 0;
+  let spread = S && r > 1; // Satit: the short row is stretched, so he has to match, not just look
+  scene({
+    scales: [sc],
+    layout: a => {
+      const wide = a.w > a.h * 1.45, A = wide ? { x: a.x, y: a.y, w: a.w * .39, h: a.h } : { ...a, h: a.h * .45 }, B = wide ? { x: a.x + a.w * .4, y: a.y, w: a.w * .6, h: a.h } : { ...a, y: a.y + a.h * .47, h: a.h * .53 };
+      place(sc, A); const N = Math.max(...n), rh = Math.min(B.h / 2 - 8, 180), st = Math.min(118, (B.w - 104) / N), y0 = B.y + (B.h - rh * 2) / 2; z = Math.min(st * .84, rh * .66);
+      Object.assign(box, { w: 104 + st * N, h: rh * 2, st }); box.x = B.x + (B.w - box.w) / 2; box.y = y0;
+      all.forEach(o => { const q = o.row === lo && spread ? N * st / few : st; o.tx = box.x + 92 + q * (o.i + .5); if (!o.x || SC.fresh) o.x = o.tx; o.y = y0 + rh * (o.row + .5) });
+    },
+    draw: () => {
+      rr(box.x, box.y, box.w, box.h, 26, '#fff', '#e6dabd', 4); pencil(box.x + 18, box.y + box.h / 2, box.x + box.w - 18, box.y + box.h / 2, 1, '#eee4cb', 3);
+      ['left', 'right'].forEach((d, i) => { const x = box.x + 46, y = box.y + box.h * (i * 2 + 1) / 4; ctx.beginPath(); ctx.moveTo(x - 28, y - 4); ctx.quadraticCurveTo(x, y + 26, x + 28, y - 4); ctx.closePath(); ctx.fillStyle = SIDE[d]; ctx.fill(); ctx.strokeStyle = '#8a7560'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - 26, y - 4); ctx.lineTo(x, y - 30); ctx.lineTo(x + 26, y - 4); ctx.stroke() });
+      for (const o of all) { o.x += (o.tx - o.x) * .2; if (o.add) disc(o.x, o.y, z * .6, z * .6, '#d5f8e0'); emo(e, o.x + shakeX(o), o.y + hopY(o), z * popS(o)) }
+    },
+    over: () => { for (const o of all) if (o.lab) badge(o.lab, o.x + z * .4, o.y - z * .42, z * .25, RED) }
+  });
+  const alone = rows[1 - lo].slice(few), edge = (o, d) => () => ({ x: o.x, y: o.y + d * z * .5 });
+  const join = i => { const a = rows[0][i], b = rows[1][i]; if (a.ok) return; a.ok = b.ok = true; line(edge(a, 1), edge(b, -1)); a.h0 = b.h0 = T; a.hh = b.hh = 12; sfx.zip(pairs++); if (pairs === few) got.open() };
+  const circle = o => { if (o.red) return; o.red = true; ring(() => ({ x: o.x, y: o.y, rx: z * .6, ry: z * .6 }), RED) };
+  ask(test ? TEST() + t('How many MORE to make it LEVEL?', `ต้องเพิ่มอีกกี่${cw(e)} ตาชั่งจึงจะเท่ากัน?`) : guided ? t('How many MORE? First, match them!', `ต้องเพิ่มอีกกี่${cw(e)}? จับคู่ก่อน!`) : t('Match them! Who has no partner?', 'จับคู่เลย! อันไหนไม่มีคู่?'), 0);
+  await wait(600);
+  SC.tap = (x, y) => {
+    if (y < box.y - 30 || y > box.y + box.h + 30) return;
+    const row = y < box.y + box.h / 2 ? 0 : 1, c = near(rows[row].filter(o => !o.ok && !o.red).map(o => ({ x: o.x, y, o })), x, y, box.st); if (!c) return;
+    did(); if (c.o.i < few) join(c.o.i); else { circle(c.o); sfx.tick(pairs) }
+  };
+  SC.target = () => { const i = rows[lo].findIndex(o => !o.ok); if (i < 0) return null; const a = rows[0][i], b = rows[1][i]; return { x: a.x, y: a.y, x2: b.x, y2: b.y } };
+  SC.recount = () => { alone.forEach(circle); countUp(alone, 420) };
+  const lonely = got.p.then(() => wait(380)).then(() => { alone.forEach((o, i) => later(i * 220, () => circle(o))); return wait(alone.length * 220 + 100) });
+  arm(guided, test);
+  if (!test) { await lonely; ask(t('No partner! How many?', `ไม่มีคู่! มีกี่${cw(e)}?`), 1) }
+  await choose(need, Math.max(...n), () => pairs < few ? t('Match them first. Then count the ones with no partner.', 'จับคู่ก่อน แล้วนับอันที่ไม่มีคู่') : t('Count the ones with no partner.', 'นับอันที่ไม่มีคู่'));
+  for (let i = 0; i < few; i++) if (!rows[0][i].ok) { join(i); await wait(90) }
+  alone.forEach(circle);
+  const y = yay(t(`Add ${need}. LEVEL!`, `เพิ่ม ${need} ${cw(e)} เท่ากันแล้ว!`));
+  if (spread) { spread = false; relayout(); await wait(300) }
+  for (let i = 0; i < need; i++) { const o = { row: lo, i: few + i, x: 0, y: 0, t0: T, add: true }; rows[lo].push(o); all.push(o); relayout(); line(edge(rows[0][few + i], 1), edge(rows[1][few + i], -1), GREEN); await drop(sc, up, thing(e, 1, 36), 300) }
+  await wait(250); flatNow(sc); await Promise.all([y, wait(900)]);
+}
+
+/* ========== TRICK 3: line them up, heavy on the left. First = heaviest, last = lightest ========== */
+const PETS = ['🐮', '🐯', '🦁', '🐼', '🐷', '🐶', '🐵', '🐨', '🦊', '🐱', '🐰', '🐸']; // in real life: heaviest first
+function fitScales(list, z) { // as many columns as makes them biggest
+  let best = [0, 1]; for (let c = 1; c <= list.length; c++) { const s = Math.min(z.w / c / 520, z.h / Math.ceil(list.length / c) / 345); if (s > best[0]) best = [s, c] }
+  const c = best[1], rows = Math.ceil(list.length / c), cwid = z.w / c, ch = z.h / rows;
+  list.forEach((sc, i) => { const row = Math.floor(i / c), inRow = Math.min(c, list.length - row * c); place(sc, { x: z.x + (z.w - inRow * cwid) / 2 + (i % c) * cwid, y: z.y + row * ch, w: cwid * 560 / 520, h: ch }, 1.1); sc.x -= cwid * 20 / 520 });
+}
+async function lineup(r) {
+  const S = sat(), guided = r === 0, test = r === 3, n = S && r > 1 ? 4 : 3, heavy = r < 2 ? !(S && r === 1) : r === 2 ? S : Math.random() < .5;
+  const order = shuffle(PETS.slice()).slice(0, n), w = e => (n - order.indexOf(e)) * 2; // order[0] is the heaviest
+  if (guided || (r === 1 && !S)) order.sort((a, b) => PETS.indexOf(a) - PETS.indexOf(b)); // first like real life, later only the scale knows
+  let lo = Math.floor(Math.random() * (n - 1)), hi = lo; const seq = [lo];
+  while (seq.length < n - 1) if (lo > 0 && (hi >= n - 2 || Math.random() < .5)) seq.push(--lo); else seq.push(++hi);
+  const scales = seq.map(i => { const p = [order[i], order[i + 1]], sc = mkScale(); if (Math.random() < .5) p.reverse(); sc.left = [thing(p[0], w(p[0]), 84)]; sc.right = [thing(p[1], w(p[1]), 84)]; sc.ang = tiltOf(sc); return sc });
+  const row = [], pos = {}, ln = { x: 0, y: 0, w: 1, st: 1, z: 80 }; let prize = null, zone = null;
+  const spot = e => { const i = row.indexOf(e), x = ln.x + (i - (row.length - 1) / 2) * ln.st; return { x, y: ln.y - (x - ln.x) * .075 - ln.z * .52 } };
+  const end = heavy ? order[0] : order[n - 1];
+  setChips([['⬇️', t('DOWN goes LEFT', 'ตัวที่ลงต่ำ ไปทางซ้าย')], heavy ? ['👑', t('First = HEAVIEST', 'ตัวแรก = หนักที่สุด')] : ['🎈', t('Last = LIGHTEST', 'ตัวท้าย = เบาที่สุด')]]);
+  scene({
+    scales, noCh: true,
+    layout: a => {
+      ln.w = Math.min(a.w - 20, 210 * n + 60); ln.st = Math.min(190, (ln.w - 40) / n); ln.z = Math.min(112, ln.st * .72, a.h * .2); ln.x = a.cx; ln.y = a.b - ln.w * .0375 - 62;
+      zone = { ...a, h: a.b - a.y - (ln.w * .075 + 66 + ln.z * 1.08) }; fitScales(SC.scales, zone);
+    },
+    draw: () => { // a long plank, heavy end down, just like the scale
+      ctx.save(); ctx.translate(ln.x, ln.y); ctx.rotate(-.075); const g = ctx.createLinearGradient(-ln.w / 2, 0, ln.w / 2, 0); g.addColorStop(0, '#7a4bff'); g.addColorStop(1, '#d9ccff'); rr(-ln.w / 2, 0, ln.w, 22, 11, g);
+      txt(t('HEAVY', 'หนัก'), -ln.w / 2 + 10, 48, 28, '#6a3df0', '#fffaf0', 'left'); txt(t('LIGHT', 'เบา'), ln.w / 2 - 10, 48, 28, '#9a86d8', '#fffaf0', 'right'); ctx.restore();
+    },
+    over: () => {
+      for (const e of row) { const o = pos[e]; if (!o) continue; const g = spot(e); if (o.x == null) { o.x = g.x; o.y = g.y } o.x += (g.x - o.x) * .2; o.y += (g.y - o.y) * .2;
+        const up = prize === e && !heavy ? 26 + Math.sin(T * 3) * 6 : 0;
+        emo(e, o.x + shakeX(o), o.y + hopY(o) - up, ln.z * popS(o)); if (prize === e) emo(heavy ? '👑' : '🎈', o.x + (heavy ? 0 : ln.z * .42), o.y + hopY(o) - up - ln.z * (heavy ? .7 : .72), ln.z * .62 * Math.max(0, backOut(clamp((T - ln.t0) / .4, 0, 1)))) }
+    }
+  });
+  ask((test ? TEST() : '') + (guided ? t('Tap the one who is DOWN!', 'แตะตัวที่ลงต่ำ!') : heavy ? t('Who is the HEAVIEST? Tap who is DOWN!', 'ใครหนักที่สุด? แตะตัวที่ลงต่ำก่อน!') : t('Who is the LIGHTEST? Tap who is DOWN!', 'ใครเบาที่สุด? แตะตัวที่ลงต่ำก่อน!')), 0);
+  const ready = sc => !sc.ok && (!row.length || row.includes(sc.left[0].e) || row.includes(sc.right[0].e)), nextScale = () => scales.find(ready), lined = gate();
+  if (guided) scales[0].focus = true;
+  await wait(450);
+  SC.target = () => { const sc = nextScale(); return sc ? spotOf(sc, downSide(sc)) : null };
+  SC.tap = (x, y, slide) => {
+    if (slide) return; const sc = near(scales.map(s => ({ x: s.x, y: s.y + 60 * s.s, s })), x, y, 330 * scales[0].s); if (!sc || sc.s.ok) return;
+    const c = sc.s, d = downSide(c); if (!ready(c)) return oops(t('Do the other scale first.', 'ทำตาชั่งอีกอันก่อนนะ'), true);
+    if ((x < c.x ? 'left' : 'right') !== d) { c.arrow = [d, 'down']; return oops(t('That one is UP. Tap who is DOWN.', 'ตัวนั้นยกขึ้น แตะตัวที่ลงต่ำ'), !heavy) }
+    did(); const h = c[d][0].e, l = c[other(d)][0].e, was = row.slice();
+    if (!row.length) row.push(h, l); else if (row.includes(h)) row.push(l); else row.unshift(h);
+    c.ok = true; c.arrow = [d, 'down']; c.focus = false; sfx.pop();
+    Promise.all([[h, d], [l, other(d)]].filter(([e]) => !was.includes(e)).map(([e, side], i) => wait(i * 200).then(() => fly(e, ln.z, spotOf(c, side), () => spot(e), { ms: 620, arc: 90 })).then(() => { pos[e] = { t0: T - .15 }; sfx.plop() }))).then(() => {
+      c.dim = true; c.arrow = null; const nx = nextScale(); if (!nx) { if (row.length === n && row.every(e => pos[e])) lined.open(); return } if (guided) { nx.focus = true; ask(t('Now this one. Who is DOWN?', 'แล้วอันนี้ล่ะ ใครลงต่ำ?'), 0) }
+    });
+  };
+  arm(guided, test); await lined.p; await wait(200);
+  ask(guided ? t('Who is FIRST? Tap the HEAVIEST!', 'ใครอยู่ตัวแรก? แตะตัวที่หนักที่สุด!') : heavy ? t('Now tap the HEAVIEST!', 'ทีนี้แตะตัวที่หนักที่สุด!') : t('Now tap the LIGHTEST!', 'ทีนี้แตะตัวที่เบาที่สุด!'), 1);
+  const got = gate();
+  SC.target = () => ({ ...spot(end), z: ln.z });
+  SC.tap = (x, y, slide) => { if (slide) return; const o = near(row.map(e => ({ ...spot(e), e })), x, y, ln.st * .95); if (!o) return; if (o.e === end) return got.open(); pos[o.e].s0 = T; oops(heavy ? t('The HEAVIEST is first, on the left.', 'ตัวที่หนักที่สุด อยู่ซ้ายสุด') : t('The LIGHTEST is last, on the right.', 'ตัวที่เบาที่สุด อยู่ขวาสุด')) };
+  arm(guided, test); await got.p;
+  prize = end; ln.t0 = T; pos[end].h0 = T;
+  await yay(heavy ? t(`The ${one(end)} is the HEAVIEST!`, `${one(end)}หนักที่สุด!`) : t(`The ${one(end)} is the LIGHTEST!`, `${one(end)}เบาที่สุด!`));
+  if (!guided) return;
+  // proof: first against last on one scale
+  const a = order[0], b = order[n - 1], ck = mkScale(), flip = Math.random() < .5; SC.scales = [ck]; relayout();
+  const s = ask(t(`Check! The ${one(a)} and the ${one(b)}…`, `มาเช็กกัน! ${one(a)}กับ${one(b)}…`), 1); mood('happy');
+  await wait(250); await drop(ck, flip ? 'left' : 'right', thing(b, w(b), 82)); await drop(ck, flip ? 'right' : 'left', thing(a, w(a), 82));
+  await s; ck.arrow = [downSide(ck), 'down']; sfx.level(); await Promise.all([say(t(`The ${one(a)} goes DOWN!`, `${one(a)}ลงต่ำจริงด้วย!`)), wait(1000)]);
+}
+
+/* ========== TRICK 4: swap every big one for its small ones, then count ========== */
+const SWAPS = [['🍉', '🍎'], ['🎃', '🍊'], ['🍍', '🍓'], ['🐘', '🐷']];
+async function swap(r) {
+  const S = sat(), guided = r === 0, test = r === 3, [K, M] = pick(S ? [[[3, 2]], [[4, 2], [2, 4]], [[3, 3]], [[3, 4], [4, 3]]][r] : [[[2, 2]], [[3, 2]], [[2, 3]], [[4, 2], [2, 4], [5, 2]]][r]), [B, s] = guided ? SWAPS[0] : pick(SWAPS), ans = K * M;
+  const sc = mkScale(); sc.left = [thing(B, K, 88)]; sc.right = range(K).map(() => thing(s, 1, K > 3 ? 44 : 50));
+  const big = range(M).map(i => ({ i, x: 0, y: 0, z: 100, t0: T + .3 + i * .12, kids: range(K).map(() => ({ x: 0, y: 0 })) })), clue = { x: 0, y: 0, z: 40 }, cell = { w: 100, kz: 50 }; let eqAt = { x: 0, y: 0 }, solved = 0, open = 0;
+  const done = gate(), kids = () => big.flatMap(b => b.kids);
+  setChips([['🔄', t('Swap the big ones', 'สลับของใหญ่')], ['🔢', t('Count them ALL', 'นับทั้งหมด')]]);
+  scene({
+    scales: [sc],
+    layout: a => {
+      const wide = a.w > a.h * 1.25, A = wide ? { x: a.x, y: a.y, w: a.w * .38, h: a.h } : { ...a, h: a.h * .42 }, Z = wide ? { x: a.x + a.w * .4, y: a.y, w: a.w * .6, h: a.h } : { ...a, y: a.y + a.h * .45, h: a.h * .55 };
+      place(sc, { ...A, h: A.h - 66 }); clue.x = A.x + A.w / 2; clue.y = sc.y + 222 * sc.s + 34; clue.z = Math.min(46, A.w / 7.4);
+      const cols = Math.ceil(Math.sqrt(K)), rows = Math.ceil(K / cols), w = Math.min(Z.w / M, 250), kz = Math.min(84, (w - 34) / cols, Z.h * .56 / rows), zb = Math.min(150, w * .78, Z.h * .5);
+      Object.assign(cell, { w, kz }); eqAt = { x: Z.x + Z.w / 2, y: Z.y + 26 };
+      big.forEach(b => { b.x = Z.x + Z.w / 2 + (b.i - (M - 1) / 2) * w; b.y = Z.y + Z.h * .5; b.z = zb; b.ry = Z.y + Z.h * .6; b.rows = rows; b.cols = cols; b.kids.forEach((o, j) => { const q = Math.floor(j / cols), inRow = Math.min(cols, K - q * cols); o.x = b.x + (j % cols - (inRow - 1) / 2) * kz; o.y = b.ry + (q - (rows - 1) / 2) * kz }) });
+    },
+    draw: () => {
+      equation(['1', B, '=', String(K), s], clue.x, clue.y, clue.z);
+      for (const b of big) if (b.cut == null) emo(B, b.x + shakeX(b), b.y, b.z * popS(b) * (1 + Math.sin(T * 4 + b.i) * .025)); else {
+        const y = b.ry - b.rows * cell.kz / 2 - cell.kz * .62; emo(B, b.x, y, cell.kz * .8, 0, .45); cross(b.x, y, cell.kz * .95, b.cut);
+        b.kids.forEach(o => { if (o.t0 != null) emo(s, o.x, o.y + hopY(o), cell.kz * .88 * popS(o)) });
+      }
+    },
+    over: () => { for (const o of kids()) if (o.lab) badge(o.lab, o.x + cell.kz * .26, o.y - cell.kz * .28 + hopY(o), cell.kz * .25); if (solved) equation([String(M), B, '=', String(ans), s], eqAt.x, eqAt.y + Math.max(0, 24 - (T - solved) * 90), 48, GREEN) }
+  });
+  const cut = b => { if (b.cut != null) return; b.cut = T; sfx.pop(); puff(b.x, b.y, '#ffb3c4', 12, 7); b.kids.forEach((o, j) => { o.t0 = T + .1 + j * .09; later(100 + j * 90, () => sfx.tick(j)) }); later(260 + K * 90, () => ring(() => ({ x: b.x, y: b.ry, rx: b.cols * cell.kz / 2 + 12, ry: b.rows * cell.kz / 2 + 14 }))); if (++open === M) later(520 + K * 90, done.open) };
+  ask(guided ? t(`1 ${one(B)} weighs the same as ${K} ${many(s)}. Tap to SWAP!`, `${one(B)} 1 ${cw(B)} หนักเท่ากับ${one(s)} ${K} ${cw(s)} แตะเพื่อสลับ!`) : (test ? TEST() : '') + t(`${M} ${many(B)} = how many ${many(s)}?${test ? '' : ' SWAP!'}`, `${one(B)} ${M} ${cw(B)} = ${one(s)}กี่${cw(s)}?${test ? '' : ' สลับเลย!'}`), 0);
+  await wait(500);
+  SC.tap = (x, y) => { const b = near(big.filter(b => b.cut == null), x, y, Math.max(cell.w * .7, big[0].z * .8)); if (b) { did(); cut(b) } };
+  SC.target = () => { const b = big.find(b => b.cut == null); return b ? { x: b.x, y: b.y, z: b.z } : null };
+  SC.recount = () => countUp(kids(), 260);
+  arm(guided, test);
+  if (!test) { await done.p; ask(t(`Count ALL the ${many(s)}!`, `นับ${one(s)}ทั้งหมด!`), 1) }
+  await choose(ans, K + M, () => open < M ? t('Swap every big one. Then count.', 'สลับของใหญ่ให้ครบ แล้วนับ') : t(`Count ALL the ${many(s)}.`, `นับ${one(s)}ทั้งหมด`));
+  const y = yay(t(`${M} ${many(B)} = ${ans} ${many(s)}!`, `${one(B)} ${M} ${cw(B)} = ${one(s)} ${ans} ${cw(s)}!`));
+  for (const b of big) if (b.cut == null) { cut(b); await wait(260) }
+  if (open === M && !kids()[0].lab) { await wait(K * 90 + 200); await countUp(kids(), 150) }
+  solved = T; await Promise.all([y, wait(900)]);
+}
+
+/* ========== TRICKS 5 + 7: one for each, round and round. What can't go round is the leftover ========== */
+const SNACKS = ['🍪', '🍩', '🧁', '🍓'];
+async function deal(r, over) {
+  const S = sat(), guided = r === 0, test = r === 3;
+  const [N, f] = pick(over ? S ? [[[9, 4], [7, 3]], [[11, 3], [10, 4]], [[14, 4], [13, 5]], [[17, 5], [15, 4], [14, 3]]][r] : [[[5, 2]], [[7, 2], [7, 3]], [[8, 3]], [[10, 3], [11, 3], [9, 4]]][r]
+    : S ? [[[9, 3]], [[12, 4], [12, 3]], [[15, 3], [15, 5]], [[16, 4], [18, 3]]][r] : [[[6, 2]], [[6, 3], [8, 2]], [[9, 3], [8, 4]], [[10, 2], [12, 3], [12, 4]]][r]);
+  const e = guided ? '🍪' : pick(SNACKS), q = Math.floor(N / f), rem = N % f, pile = range(N).map(i => ({ i, x: 0, y: 0, t0: T + .15 + i * .035 })), pals = shuffle(PETS.slice()).slice(0, f).map((face, i) => ({ face, i, n: 0, x: 0, y: 0, food: [], got: false })), g = { cz: 50, rx: 90, ry: 50, face: 90, top: 0, cw: 100 };
+  let left = N, round = 0, over0 = null, dad = null, eq = 0, lastPal = -1;
+  const done = gate(), rest = () => pile.filter(c => c.cut == null), at = (p, j, c) => { const n = c === 4 ? 2 : 3, row = Math.floor(j / n), inRow = Math.min(n, c - row * n), rows = Math.ceil(c / n), z = Math.min(g.rx * .52, g.ry * 1.2 / Math.max(1.1, rows * .8)); return { x: p.x + (j % n - (inRow - 1) / 2) * z * 1.04, y: p.y - (rows - 1 - row) * z * .82 + z * .18 * (rows - 1), z } };
+  setChips([['👉', t('One for each', 'ให้คนละ 1')], over ? ['✋', t('Not enough = LEFT OVER', 'ไม่พอทุกคน = เศษ')] : ['🔢', t('Count ONE plate', 'นับจานเดียว')]]);
+  scene({
+    layout: a => {
+      const tall = a.w < a.h * 1.1; let b = { z: 0 };
+      for (let rows = N > 9 ? 2 : 1; rows < 4; rows++) { const per = Math.ceil(N / rows), z = Math.min(tall ? 104 : 84, (a.w - 10) / per, a.h * (.17 + rows * .07) / rows); if (z > b.z * 1.12) b = { z, per, rows } }
+      g.cz = b.z; pile.forEach(c => { const row = Math.floor(c.i / b.per), inRow = Math.min(b.per, N - row * b.per); c.x = a.cx + (c.i % b.per - (inRow - 1) / 2) * b.z; c.y = a.y + b.z * (row + .5) });
+      const cols = tall && f > 3 ? Math.ceil(f / 2) : f, fy = a.y + b.z * b.rows + 6, ch = (a.b - fy) / Math.ceil(f / cols);
+      g.cw = Math.min(a.w / cols, 300); g.rx = Math.min(g.cw * .45, ch * .36, 140); g.ry = g.rx * .52; g.face = Math.min(g.cw * .56, ch * .46, 165);
+      const gh = g.face * .92 + g.ry * 2; g.top = fy + Math.max(0, (ch - gh) / 2 - 14); // gh: one friend, from ears to plate
+      pals.forEach(p => { const row = Math.floor(p.i / cols), inRow = Math.min(cols, f - row * cols); p.x = a.cx + (p.i % cols - (inRow - 1) / 2) * g.cw; p.y = fy + ch * (row + .5) + gh / 2 - g.ry - 4; p.fy = p.y - g.ry - g.face * .42 });
+      g.dad = { x: a.x + a.w - 74, y: fy + 24, from: a.x + a.w + 120 };
+    },
+    draw: () => {
+      for (const c of pile) if (!c.gone) { emo(e, c.x, c.y + hopY(c), g.cz * .84 * popS(c), 0, c.cut == null ? 1 : .22); if (c.cut != null) cross(c.x, c.y, g.cz * .8, c.cut) }
+      for (const p of pals) {
+        const hot = G.guided && G.waiting && !G.choosing && nextPal() === p; if (hot) disc(p.x, p.y, g.rx + 12, g.ry + 12, 'rgba(255,210,63,.55)');
+        emo(p.face, p.x + shakeX(p), p.fy + hopY(p) + Math.sin(T * 2.4 + p.i) * 2, g.face);
+        disc(p.x, p.y + 7, g.rx, g.ry, '#d8cba8'); disc(p.x, p.y, g.rx, g.ry, '#fff', '#cdbf99', 4); disc(p.x, p.y, g.rx * .78, g.ry * .76, null, '#efe7d2', 3);
+      }
+    },
+    over: () => {
+      for (const p of pals) p.food.forEach((o, j) => { const c = at(p, j, p.food.length); emo(e, c.x, c.y + hopY(o), c.z * popS(o)) });
+      for (const p of pals) p.food.forEach((o, j) => { if (o.lab) { const c = at(p, j, p.food.length); badge(o.lab, c.x + c.z * .2, c.y - c.z * .34 + hopY(o), Math.max(15, c.z * .26)) } });
+      for (const c of pile) if (c.lab && !c.gone) badge(c.lab, c.x + g.cz * .3, c.y - g.cz * .3 + hopY(c), g.cz * .25, RED);
+      if (dad) { const x = g.dad.from + (g.dad.x - g.dad.from) * backOut(clamp((T - dad) / .45, 0, 1)); emo('👨', x, g.dad.y + Math.sin(T * 9) * 3, 128) }
+      if (eq) equation([`${N} ÷ ${f} = ${q}`, ...(over ? [t(`left over ${rem}`, `เศษ ${rem}`)] : [])], VW / 2, (pile[0].y + pile[N - 1].y) / 2, Math.min(62, VW / 13), GREEN);
+    }
+  });
+  const nextPal = () => pals.find(p => !p.got);
+  const give = (p, ms = 400) => { // one snack from the pile to one friend; the pile copy is crossed out, like on paper
+    const c = rest()[0]; if (!c) return; c.cut = T; left--; p.got = true; p.n++; sfx.pop();
+    const j = p.n - 1; fly(e, g.cz * .84, { x: c.x, y: c.y }, () => at(p, j, p.n), { ms, arc: 50 }).then(() => { p.food.push({ t0: T - .15 }); p.h0 = T; p.hh = 14; sfx.plop() });
+    if (pals.every(x => x.got)) { round++; pals.forEach(x => { x.got = false }); if (G.guided) { const n = round; later(ms, () => label(t(`${n} each!`, `คนละ ${n}!`), () => ({ x: VW / 2, y: g.top }), BLUE, 44, 1.2)) } if (left < f) later(ms + 250, done.open) }
+  };
+  const leftRing = () => { if (over0 || !rem) return; over0 = true; const l = rest(); ring(() => { const xs = l.map(c => c.x), ys = l.map(c => c.y); return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rx: (Math.max(...xs) - Math.min(...xs)) / 2 + g.cz * .62, ry: (Math.max(...ys) - Math.min(...ys)) / 2 + g.cz * .56 } }, RED, 6) };
+  done.p.then(() => { if (over) leftRing() });
+  ask(test ? TEST() + (over ? t(`${N} ${many(e)}, ${f} friends. How many LEFT OVER?`, `${one(e)} ${N} ${cw(e)} แบ่งเพื่อน ${f} คน เหลือเศษกี่${cw(e)}?`) : t(`${N} ${many(e)}, ${f} friends. How many EACH?`, `${one(e)} ${N} ${cw(e)} แบ่งเพื่อน ${f} คน ได้คนละกี่${cw(e)}?`))
+    : guided ? t('One for you, one for you! Tap each friend.', 'ให้คนนี้ 1 ให้คนนั้น 1! แตะเพื่อนทีละคน') : over ? t(`Share ${N} ${many(e)}. What is LEFT OVER?`, `แบ่ง${one(e)} ${N} ${cw(e)} จะเหลือเศษเท่าไร?`) : t(`Share ${N} ${many(e)}. One for each friend!`, `แบ่ง${one(e)} ${N} ${cw(e)} ให้เท่ากันทุกคน!`), 0);
+  await wait(450);
+  SC.tap = (x, y, slide) => { // tap a friend, slide across them all, or tap the pile
+    if (left < f && !pals.some(p => p.got)) return;
+    if (!slide) lastPal = -1;
+    const i = y < g.top ? -1 : near(pals.map(p => ({ x: p.x, y: p.y - g.face * .45, i: p.i })), x, y, 1e5).i; if (slide && (i < 0 || i === lastPal)) return; lastPal = i;
+    const p = i < 0 ? nextPal() : pals[i];
+    if (p.got) { if (!slide) { pals.forEach(o => { if (!o.got) o.s0 = T }); oops(t('The other friends first!', 'ให้เพื่อนคนอื่นก่อนนะ!'), true) } return }
+    did(); give(p);
+  };
+  SC.target = () => left >= f || pals.some(p => p.got) ? { x: nextPal().x, y: nextPal().y, z: g.ry * 1.9 } : null;
+  SC.recount = () => countUp(over ? rest() : pals[0].food, over ? 420 : 380);
+  const autoDeal = async ms => { while (left >= f || pals.some(p => p.got)) { give(nextPal(), 300); await wait(ms) } await wait(420) };
+  arm(guided, test);
+  if (!test) { await done.p; if (over) await wait(300); ask(over ? t('Not enough for everyone! How many LEFT?', `ไม่พอแบ่งทุกคน! เหลือเศษกี่${cw(e)}?`) : t('How many does EACH friend get?', `ได้คนละกี่${cw(e)}?`), 1) }
+  await choose(over ? rem : q, over ? q : f, () => left >= f ? over ? t('Share first. Then count what is left.', 'แบ่งก่อน แล้วนับที่เหลือ') : t('Share first. Then count ONE plate.', 'แบ่งก่อน แล้วนับจานเดียว') : over ? t('Count the ones in the red circle.', 'นับที่อยู่ในวงสีแดง') : t(`Count the ${many(e)} on ONE plate.`, `นับ${one(e)}ในจานเดียว`));
+  const y = yay(over ? t(`${rem} left over. Daddy eats ${rem > 1 ? 'them' : 'it'}!`, `เหลือเศษ ${rem} ${cw(e)} พ่อกินเลย!`) : t(`${q} each. That is fair!`, `คนละ ${q} ${cw(e)} เท่ากันทุกคน!`));
+  await autoDeal(80);
+  if (over) { // Daddy pops in for the leftovers
+    leftRing(); dad = T; sfx.boing(); await wait(520);
+    for (const c of rest()) { c.gone = true; c.lab = 0; await fly(e, g.cz * .84, { x: c.x, y: c.y }, () => ({ x: g.dad.x - 6, y: g.dad.y + 26 }), { ms: 360, arc: 40 }); sfx.munch(); puff(g.dad.x, g.dad.y + 34, '#b7793b', 7, 4) }
+    SC.marks = [];
+  }
+  pile.forEach(c => { c.gone = true }); eq = T;
+  for (const p of pals) { later(p.i * 130, () => { p.h0 = T; p.hh = 40; sfx.munch(); p.food.forEach((o, j) => later(j * 110, () => puff(p.x, p.y - 10, '#b7793b', 5, 4))) }) }
+  later(f * 130 + 420, () => pals.forEach(p => { p.food = [] }));
+  await Promise.all([y, wait(1500)]);
+}
+
+/* ========== TRICK 6: fill a rocket, draw a circle. Count the circles ========== */
+const CREW = ['👩‍🚀', '👨‍🚀'];
+function rocket(x, y, s, K, full) { // a rocket with K windows
+  const w = 76 * s, h = (34 + K * 44) * s, top = y - h / 2; ctx.fillStyle = '#ff5d5d';
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * w / 2, top + h - 56 * s); ctx.lineTo(x + d * (w / 2 + 27 * s), top + h + 10 * s); ctx.lineTo(x + d * w / 2, top + h); ctx.closePath(); ctx.fill() }
+  ctx.beginPath(); ctx.moveTo(x - w / 2, top + 16 * s); ctx.quadraticCurveTo(x - w / 2, top - 32 * s, x, top - 56 * s); ctx.quadraticCurveTo(x + w / 2, top - 32 * s, x + w / 2, top + 16 * s); ctx.fill();
+  rr(x - w / 2, top, w, h, 15 * s, '#f5f8ff', '#c4cfe8', 4 * s);
+  for (let i = 0; i < K; i++) { const wy = top + h - (37 + i * 44) * s; disc(x, wy, 17 * s, 17 * s, i < full ? '#ffd23f' : '#cfeaff', '#3f6ff0', 5 * s); if (i < full) { ctx.font = `700 ${22 * s}px ${TF}`; ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x, wy + s) } }
+}
+async function group(r) {
+  const S = sat(), guided = r === 0, test = r === 3, [N, K] = pick(S ? [[[12, 4]], [[15, 5], [12, 3]], [[15, 3], [16, 4]], [[20, 5], [18, 3], [20, 4]]][r] : [[[6, 3]], [[8, 2], [6, 2]], [[9, 3], [8, 4]], [[10, 2], [12, 3], [12, 4]]][r]), R = N / K;
+  const men = range(N).map(i => ({ e: CREW[i % 2], g: Math.floor(i / K), x: 0, y: 0, t0: T + .15 + i * .035 })), crew = i => men.filter(m => m.g === i), ships = [], rk = { x: 0, y: 0, s: 1 }, mid = { x: 0, y: 0 }; let z = 60, now = -1, full = 0, closed = 0, eq = 0;
+  const done = gate();
+  setChips([['⭕', t(`Circle ${K}`, `วงกลมทีละ ${K} คน`)], ['🔢', t('Count the circles', 'นับวงกลม')]]);
+  scene({
+    layout: a => {
+      const wide = a.w > a.h * 1.1, A = wide ? { x: a.x, y: a.y, w: a.w * .8, h: a.h } : { ...a, h: a.h * .62 }, C = wide ? { x: a.x + a.w * .81, y: a.y, w: a.w * .19, h: a.h } : { ...a, y: a.y + a.h * .64, h: a.h * .36 };
+      let best = { z: 0 }; for (let gpr = 1; gpr <= R; gpr++) { const rows = Math.ceil(R / gpr), q = Math.min(112, A.w / (gpr * K + .3), A.h / rows / 1.36); if (q > best.z + .5) best = { z: q, gpr, rows } }
+      const per = best.gpr * K, rh = Math.min(A.h / best.rows, best.z * 1.6); z = best.z; men.forEach((m, i) => { const row = Math.floor(i / per), inRow = Math.min(per, N - row * per); m.x = A.x + A.w / 2 + (i % per - (inRow - 1) / 2) * z; m.y = A.y + A.h / 2 + (row - (best.rows - 1) / 2) * rh });
+      mid.x = A.x + A.w / 2; mid.y = A.y + A.h / 2; rk.s = Math.min(1.5, C.h / (34 + K * 44 + 130), C.w / 140); rk.x = C.x + C.w / 2; rk.y = C.y + C.h / 2 + 24 * rk.s;
+    },
+    draw: () => { if (eq) equation([`${N} ÷ ${K} = ${R}`], mid.x, mid.y, 76 * Math.max(.1, backOut(clamp((T - eq) / .35, 0, 1))), GREEN); rocket(rk.x, rk.y, rk.s, K, full); for (const m of men) if (!m.in) emo(m.e, m.x + shakeX(m), m.y + hopY(m), z * .8 * popS(m)) },
+    over: () => {
+      for (const m of men) if (m.lab && !m.in) badge(m.lab, m.x + z * .28, m.y - z * .32 + hopY(m), z * .19, '#dd8a00');
+      for (const s of ships) { if (s.go) { s.v += 11; s.up += s.v / 60; if (Math.random() < .45) puff(s.x(), s.y() - s.up + 40, '#dfe6f5', 1, 10, 20, -30) } const q = z * (s.go ? 1.25 : .62) * popS(s); emo('🚀', s.x() + (s.go ? 0 : s.dx()), s.y() - s.up + (s.go ? 0 : -z * .56), q, -Math.PI / 4); if (s.lab && !s.go) badge(s.lab, s.x() + s.dx() - z * .42, s.y() - z * .58 + hopY(s), z * .22) }
+    }
+  });
+  const box = i => { const c = crew(i), a = c[0], b = c[K - 1]; return { x: (a.x + b.x) / 2, y: a.y, rx: (b.x - a.x) / 2 + z * .5, ry: z * .58 } };
+  const board = (m, quick) => { // he is in: 1, 2, 3… the last seat closes the circle
+    if (now < 0) { now = m.g; full = 0 } full++; m.lab = full; m.h0 = T; m.hh = 20; sfx.tick(full);
+    if (full < K) return; const i = now; now = -1; closed++; ring(() => box(i)); sfx.zip(closed + 3);
+    later(quick ? 60 : 330, () => { full = now < 0 ? 0 : full; ships.push({ t0: T, x: () => box(i).x, y: () => box(i).y, dx: () => box(i).rx * .84, up: 0, v: 0 }); crew(i).forEach(c => { c.lab = 0 }); sfx.plop() }); if (closed === R) later(quick ? 150 : 650, done.open);
+  };
+  ask(test ? TEST() + t(`${N} astronauts, ${K} in each rocket. How many rockets?`, `นักบิน ${N} คน นั่งจรวดลำละ ${K} คน ใช้จรวดกี่ลำ?`) : guided ? t(`${K} seats in a rocket. Tap ${K} astronauts!`, `จรวด 1 ลำ นั่งได้ ${K} คน แตะนักบิน ${K} คน!`) : t(`${K} in each rocket. Circle them all!`, `จรวดลำละ ${K} คน วงให้ครบทุกคน!`), 0);
+  await wait(500);
+  const free = () => men.filter(m => !m.in && !m.used);
+  const take = (m, quick) => { m.used = true; board(m, quick) };
+  SC.tap = (x, y, slide) => { const m = near(free(), x, y, z * .95); if (!m) return; if (now >= 0 && m.g !== now) { const mate = near(free().filter(o => o.g === now), x, y, z * 1.5); if (mate && !slide) { did(); take(mate) } else if (!slide) { free().forEach(o => { if (o.g === now) o.s0 = T }); oops(t('Fill this rocket first!', 'ให้เต็มลำนี้ก่อนนะ!'), true) } return } did(); take(m) };
+  SC.target = () => { const l = free().filter(m => now < 0 || m.g === now), c = l.filter(m => m.g === l[0].g); return l.length ? { x: c[0].x, y: c[0].y + 8, x2: c.length > 1 ? c[c.length - 1].x : null } : null };
+  const autoFill = async ms => { for (const m of free().sort((a, b) => (b.g === now) - (a.g === now) || a.g - b.g)) { take(m, true); await wait(ms) } };
+  SC.recount = () => { ships.sort((a, b) => a.y() - b.y() || a.x() - b.x()); countUp(ships, 420) };
+  arm(guided, test);
+  if (!test) { await done.p; ask(t('How many rockets?', 'ใช้จรวดกี่ลำ?'), 1) }
+  await choose(R, K, () => closed < R ? t(`Circle ${K} at a time. Then count.`, `วงกลมทีละ ${K} คน แล้วนับวง`) : t('Count the circles.', 'นับวงกลม'));
+  const y = yay(t(`${R} rockets. Blast off!`, `จรวด ${R} ลำ ออกเดินทาง!`));
+  if (closed < R) { autoFill(60); await done.p } await wait(200);
+  SC.marks = []; men.forEach(m => { m.in = true }); ships.forEach((s, i) => later(i * 170, () => { s.go = true; s.t0 = T; sfx.whoosh() })); later(R * 170 + 450, () => { eq = T });
+  await Promise.all([y, wait(1700 + R * 170)]);
+}
+
+/* ========== the seven tricks ========== */
+const TRICKS = [
+  { id: 'seesaw', icon: '⚖️', part: 'boots', run: seesaw, name: L('Seesaw Rule', 'กฎไม้กระดก'), sub: L('Which is heavier?', 'อันไหนหนักกว่า?'), chant: L('DOWN is heavy. UP is light!', 'ลงต่ำหนัก ยกขึ้นเบา!') },
+  { id: 'match', icon: '🤝', part: 'arms', run: match, name: L('Match Trick', 'เคล็ดลับจับคู่'), sub: L('Make it level', 'ทำให้เท่ากัน'), chant: L('Match them up. No partner? Add that many!', 'จับคู่ให้ครบ ไม่มีคู่กี่อัน เพิ่มเท่านั้น!') },
+  { id: 'lineup', icon: '👑', part: 'crown', run: lineup, name: L('Line-Up Trick', 'เคล็ดลับเข้าแถว'), sub: L('Who is heaviest?', 'ใครหนักที่สุด?'), chant: L('Heavy goes left. First in line is the heaviest!', 'ตัวหนักไปทางซ้าย ตัวแรกหนักที่สุด!') },
+  { id: 'swap', icon: '🍉', part: 'shades', run: swap, name: L('Swap Trick', 'เคล็ดลับสลับของ'), sub: L('1 🍉 = 3 🍎', '1 🍉 = 3 🍎'), chant: L('Swap every big one. Then count them all!', 'สลับของใหญ่ให้หมด แล้วนับทั้งหมด!') },
+  { id: 'share', icon: '🍪', part: 'heart', run: r => deal(r, false), name: L('Share Trick', 'เคล็ดลับแบ่งของ'), sub: L('Share fairly ÷', 'แบ่งเท่าๆ กัน ÷'), chant: L('One for you, one for you. Then count one plate!', 'ให้คนละหนึ่ง วนไปจนหมด แล้วนับจานเดียว!') },
+  { id: 'group', icon: '🚀', part: 'jet', run: group, name: L('Group Trick', 'เคล็ดลับจับกลุ่ม'), sub: L('How many groups?', 'ได้กี่กลุ่ม?'), chant: L('Fill it up, circle! Then count the circles!', 'ครบแล้ววง ครบแล้ววง แล้วนับวง!') },
+  { id: 'leftover', icon: '👨', part: 'cape', run: r => deal(r, true), name: L('Leftover Trick', 'เคล็ดลับเศษ'), sub: L('What is left over?', 'เหลือเศษเท่าไร?'), chant: L('Not enough for everyone? That is the leftover!', 'ไม่พอแบ่งทุกคน นั่นแหละคือเศษ!') }
+];
+const todo = (from = 0) => { for (let j = 0; j < 7; j++) { const i = (from + j) % 7; if (!SV.done[SV.mode][TRICKS[i].id]) return i } return -1 };
+
+/* ========== playing: 4 quick puzzles, no Next buttons ========== */
+function show(s) { G.screen = s; homeEl.hidden = s !== 'home'; hudEl.hidden = s !== 'play'; doneEl.hidden = s !== 'done'; if (s !== 'play') SC = blank(); dirty = true }
+function dots(pop) { $('#dots').innerHTML = range(4).map(i => `<i class="${i === G.r && pop == null ? 'now' : ''} ${i === pop ? 'pop' : ''}">${i < G.r || i === pop ? '⭐' : i === 3 ? '✏️' : ''}</i>`).join('') }
+async function play(i, from = 0) {
+  token++; audio(); hush(); G.i = i; G.miss = 0; G.memo = {}; show('play'); $('#av').innerHTML = robot({ head: true });
+  for (G.r = from; G.r < 4; G.r++) {
+    dots(); try { await TRICKS[i].run(G.r) } catch (err) { console.error('round failed', err) }
+    dots(G.r); sfx.tick(5 + G.r); G.slideTo = -1.1; await wait(CALM ? 60 : 380);
+  }
+  finish();
+}
+function finish() {
+  token++; const x = TRICKS[G.i], book = SV.done[SV.mode], first = !book[x.id], stars = G.miss <= 1 ? 3 : G.miss <= 3 ? 2 : 1;
+  book[x.id] = Math.max(book[x.id] || 0, stars); persist();
+  const all = todo() < 0, P = PARTS[x.part], name = tr(sat() ? P.gold : P.name), title = first ? all ? t('Your robot is FINISHED!', 'หุ่นยนต์เสร็จแล้ว!') : t(`You got ${name}!`, `ได้${name}แล้ว!`) : t('You did it!', 'ทำได้แล้ว!');
+  show('done'); $('#dPet').innerHTML = robot({ fresh: first ? x.part : '', mood: 'happy' });
+  $('#dStars').innerHTML = range(3).map(i => `<i class="${i < stars ? '' : 'no'}">⭐</i>`).join(''); $('#dTitle').textContent = title; $('#dSay').textContent = '“' + tr(x.chant) + '”';
+  const nx = todo(G.i), gold = nx < 0 && !sat(); $('#dNext').hidden = nx < 0 && !gold; $('#dNext').textContent = gold ? t('🦁 Build it in GOLD!', '🦁 สร้างแบบทอง!') : t('Next trick ▶', 'เคล็ดลับต่อไป ▶');
+  $('#dNext').onclick = () => { if (gold) { SV.mode = 'satit'; persist(); home() } else play(nx) };
+  sfx.fanfare(); confetti(W / 2, H * .3, all && first ? 120 : 60); if (first) later(900, () => { sfx.clunk(); confetti(W * .3, H * .4, 24) });
+  say(title).then(() => say(tr(x.chant))).then(() => dance($('#dPet'))); if (all && first) range(5).forEach(i => later(1200 + i * 700, () => confetti(W * Math.random(), H * .25, 40)));
+}
+function dance(el) { const b = el.querySelector('.bot'); if (!b) return; b.classList.add('dance'); b.dataset.mood = 'happy'; sfx.dance(); later(2300, () => { b.classList.remove('dance'); if (G.screen === 'home') b.dataset.mood = '' }) }
+
+/* ========== home ========== */
+function home() {
+  token++; hush(); show('home'); document.documentElement.lang = SV.lang;
+  $('#sub').textContent = t('Learn a trick. Build your robot!', 'เรียนเคล็ดลับ แล้วสร้างหุ่นยนต์!'); const nx = todo(); $('#pet').innerHTML = robot({ want: nx < 0 ? '' : TRICKS[nx].part });
+  $('#oLang').textContent = t('ไทย', 'EN'); $('#oLang').setAttribute('aria-label', t('เปลี่ยนเป็นภาษาไทย', 'Switch to English'));
+  for (const [id, on] of [['#oVoice', SV.voice], ['#oSound', SV.sound]]) { $(id).classList.toggle('off', !on); $(id).setAttribute('aria-pressed', on) }
+  document.querySelectorAll('#mode button').forEach(b => { b.textContent = b.dataset.m === 'easy' ? t('🐣 Easy', '🐣 ง่าย') : t('🦁 Satit', '🦁 สาธิต'); b.setAttribute('aria-pressed', b.dataset.m === SV.mode) });
+  const box = $('#tiles'); box.innerHTML = '';
+  TRICKS.forEach((x, i) => {
+    const st = SV.done[SV.mode][x.id] || 0, b = document.createElement('button'); b.className = 'tile' + (i === nx ? ' next' : '');
+    b.innerHTML = `<span class="prt${st ? ' got' : ''}">${prize(x.part, sat() ? 2 : 1)}</span><span class="ic">${x.icon}</span><b>${tr(x.name)}</b><small>${tr(x.sub)}</small><span class="st">${range(3).map(j => `<i class="${j < st ? '' : 'no'}">⭐</i>`).join('')}</span>`;
+    b.addEventListener('click', () => play(i)); box.append(b);
+  });
+}
+$('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { SV.mode = b.dataset.m; persist(); home(); sfx.pop() } });
+$('#oLang').addEventListener('click', () => { SV.lang = t('th', 'en'); persist(); home(); sfx.pop() });
+$('#oSound').addEventListener('click', () => { SV.sound = !SV.sound; persist(); home(); sfx.pop() });
+$('#oVoice').addEventListener('click', () => { SV.voice = !SV.voice; persist(); home(); if (SV.voice) say($('#sub').textContent) });
+for (const id of ['#pet', '#dPet']) $(id).addEventListener('click', e => { sfx.beep(); dance(e.currentTarget) });
+for (const id of ['#bHome', '#dHome']) $(id).addEventListener('click', home);
+$('#dAgain').addEventListener('click', () => play(G.i));
+for (const id of ['#bSay', '#bubble']) $(id).addEventListener('click', () => { audio(); if (G.waiting) say(sayEl.textContent) });
+
+/* ========== touch: tap, or slide across many ========== */
+const fingers = new Map(), posOf = e => ({ x: e.clientX / k, y: e.clientY / k });
+cv.addEventListener('pointerdown', e => { audio(); const p = posOf(e); fingers.set(e.pointerId, p); if (G.waiting && SC.tap) SC.tap(p.x, p.y, false) });
+cv.addEventListener('pointermove', e => {
+  const o = fingers.get(e.pointerId); if (!o) return; const p = posOf(e), n = Math.min(40, Math.ceil(Math.hypot(p.x - o.x, p.y - o.y) / 16));
+  for (let i = 1; i <= n && G.waiting && SC.tap; i++) SC.tap(o.x + (p.x - o.x) * i / n, o.y + (p.y - o.y) * i / n, true);
+  fingers.set(e.pointerId, p);
+});
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => fingers.delete(e.pointerId));
+addEventListener('resize', () => { SC.fresh = true; resize(); SC.fresh = false });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush() });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout).catch(() => {});
+
+// for automated checks: what is on screen and where the next right tap is
+window.TS = { G, SV, TRICKS, play, home, get SC() { return SC }, next: () => { const g = SC.target && SC.target(); return g && g.btn ? g : g && { x: g.x * k, y: g.y * k } } };
+
+home(); resize(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
